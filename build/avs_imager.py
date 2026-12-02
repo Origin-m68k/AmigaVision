@@ -1501,6 +1501,7 @@ def main():
     parser.add_argument("--all-demos", dest="all_demos", action="store_true", default=False, help="include all demos")
     parser.add_argument("--all-demoscene", dest="all_demoscene", action="store_true", default=False, help="include all demo scene content")
     parser.add_argument("--auto-lists", dest="auto_lists", action="store_true", default=False, help="create automatic lists")
+    parser.add_argument("--prepare-only", action="store_true", help="prepare complete stock trees without creating an image")
     parser.add_argument("--only-avs-tree", dest="only_avs_tree", action="store_true", default=False, help="only generate AVS tree")
     parser.add_argument('--chipset-profile', choices=['any', 'ecs'], default='any', help='Select compatible canonical versions for the build')
     launcher_profile = parser.add_mutually_exclusive_group()
@@ -1517,6 +1518,8 @@ def main():
     try:
         paths.verify()
         args = parser.parse_args()
+        if args.prepare_only and args.only_avs_tree:
+            parser.error("--prepare-only requires the complete content tree")
         if args.image_size_bytes < 0 or args.boot_extra_bytes < 0:
             raise ValueError("Image size and DH0 reserve must be nonnegative")
         if (args.medium_resolution_only or args.single_image_hires) and args.chipset_profile == 'ecs':
@@ -1531,8 +1534,11 @@ def main():
                 raise FileNotFoundError('Static ECS artwork missing; run make ecs-artwork first')
         timings = []
 
+        db_path = os.path.join(paths.tmp(), "titles.sqlite3") if args.prepare_only else "data/db/titles.sqlite3"
+        if args.prepare_only:
+            util.make_dir(paths.tmp())
         with timed_step(timings, "db setup"):
-            db = util.get_db(True)
+            db = util.get_db(True, db_path)
             collection = EntryCollection()
             if args.chipset_profile == 'ecs':
                 from avs_ecs import ECSSelector, ECSDatabase, make_sanitizer
@@ -1585,14 +1591,14 @@ def main():
             with open(runscript_template_path, 'r') as f:
                 runscript_template = f.read()
 
-        db_path = "data/db/titles.sqlite3"
-
         # Native DH0 is authoritative; legacy HDF input remains an explicit override.
         base_hdf = None
         base_directory = None if args.base_hdf else os.path.abspath(args.base_dir or paths.base())
         if base_directory:
             if not util.is_dir(base_directory):
                 raise IOError("native base directory not found ({}); clone AV-Base alongside AmigaVision or set AVSBASE".format(base_directory))
+            if args.prepare_only and not util.is_dir(util.path(base_directory, "C")):
+                raise IOError("native base has no C directory ({})".format(base_directory))
             base_hdf_state = {
                 "base_hdf": base_directory,
                 "base_hdf_cache_dir": "native-v1-" + directory_fingerprint(base_directory),
@@ -1960,7 +1966,7 @@ def main():
                     util.rm_path(amiga_avs_path)
 
         # build PFS container
-        if not args.only_avs_tree:
+        if not (args.only_avs_tree or args.prepare_only):
             with timed_step(timings, "build pfs image"):
                 output_image = util.path(out_dir, config_base_name + ".hdf")
                 if args.incremental:
@@ -2011,7 +2017,7 @@ def main():
                 )
 
         # set up cloner environment
-        if not args.only_avs_tree:
+        if not (args.only_avs_tree or args.prepare_only):
             with timed_step(timings, "setup cloner"):
                 cloner_adf = util.path("data", "cloner", "boot.adf")
                 cloner_cfg_amiberry = util.path("data", "cloner", "template.uae")
@@ -2065,6 +2071,9 @@ def main():
 
         if current_append_inputs is not None:
             workspace_state["append_inputs"] = current_append_inputs
+        if args.prepare_only:
+            workspace_state["prepared_profile"] = args.chipset_profile
+            workspace_state["preparation_arguments"] = sys.argv[1:]
         save_workspace_state(clone_path, workspace_state)
 
         # done

@@ -347,7 +347,8 @@ def stage_delta(workspace, selected):
     return root
 
 
-def make_script(partitions, remove, copied_volumes, full, token):
+def make_script(partitions, remove, copied_volumes, full, token, *,
+                volume_names=PARTITIONS, source_volumes=None, filename_size=96):
     lines = ['Stack 65536', 'Assign T: tmp:cloner-temp', 'FailAt 21', 'Echo "" >RAM:OK']
     def checked(command):
         name, _, arguments = command.partition(' ')
@@ -356,14 +357,15 @@ def make_script(partitions, remove, copied_volumes, full, token):
                       ' UAEquit', ' Quit 20', 'EndIf'])
     if full:
         for volume, _ in partitions:
-            lines.append(f'Echo "Formatting {volume}: {PARTITIONS[volume]}..."')
-            checked(f'pfsformat drive {volume}: name "{PARTITIONS[volume]}" quick noicons filenamesize=96 <RAM:OK')
+            lines.append(f'Echo "Formatting {volume}: {volume_names[volume]}..."')
+            checked(f'pfsformat drive {volume}: name "{volume_names[volume]}" quick noicons filenamesize={filename_size} <RAM:OK')
     else:
         lines.append(f'Echo "Incremental update: {len(remove)} replaced/deleted paths"')
         for rel in remove:
             checked('tmp:image-update-delete ' + quote(amiga_path(rel), pattern=True) + ' ALL FORCE QUIET')
     for volume in copied_volumes:
-        source = f'tmp:{volume}/#?' if full else f'tmp:image-update-delta/{volume}/#?'
+        staged_volume = source_volumes[volume] if source_volumes is not None else volume
+        source = f'tmp:{staged_volume}/#?' if full else f'tmp:image-update-delta/{volume}/#?'
         lines.append(f'Echo "Copying {volume}: {"full payload" if full else "changes only"}..."')
         checked(f'Copy {source} {volume}: ALL CLONE QUIET')
     # PFS has delayed writes; the marker must be the final step before UAEquit.

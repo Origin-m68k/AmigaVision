@@ -1,0 +1,85 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import avs_util
+import avs_fs
+from avs_image_update import make_script
+from package_portable import assemble, build, publish, runtime_files, validate_names
+
+
+class PortableBuildTests(unittest.TestCase):
+    def test_stock_and_portable_clone_scripts(self):
+        stock = make_script([('DH0', 1), ('DH1', 1)], [], ['DH0', 'DH1'], True, 'stock')
+        self.assertIn('drive DH0: name "Amiga" quick noicons filenamesize=96', stock)
+        self.assertIn('Copy >tmp:image-update-command.log tmp:DH1/#? DH1: ALL CLONE', stock)
+        portable = make_script([('AVPECS', 1)], [], ['AVPECS'], True, 'portable',
+                               volume_names={'AVPECS': 'AmigaVision ECS'},
+                               source_volumes={'AVPECS': 'DH1'}, filename_size=107)
+        self.assertIn('drive AVPECS: name "AmigaVision ECS" quick noicons filenamesize=107', portable)
+        self.assertIn('Copy >tmp:image-update-command.log tmp:DH1/#? AVPECS: ALL CLONE', portable)
+        self.assertLess(portable.index('image-update-wait'), portable.index('OK portable'))
+
+    def test_content_only_sizing_beyond_32_bit_range(self):
+        with TemporaryDirectory() as root:
+            (Path(root) / 'DH0').mkdir()
+            (Path(root) / 'DH1').mkdir()
+            with patch.object(avs_util, 'get_dir_size', return_value=16_000_000_000) as size:
+                parts = avs_fs.calculate_pfs_partitions(str(root), content_device='AVPAGA')
+            size.assert_called_once_with(str(Path(root) / 'DH1'), 512)
+            self.assertEqual(parts, [('AVPAGA', 32638)])
+
+    def test_name_preflight_distinguishes_encoded_names_and_rejects_overflow(self):
+        with TemporaryDirectory() as root:
+            content = Path(root)
+            (content / 'Encoded%3fName').touch()
+            (content / 'Encoded%253fName').touch()
+            (content / ('a' * 105 + '1')).touch()
+            (content / ('a' * 105 + '2')).touch()
+            self.assertEqual(validate_names(content), 4)
+            (content / ('a' * 105 + '1X')).touch()
+            with self.assertRaisesRegex(ValueError, 'Unsupported or colliding Amiga name'):
+                validate_names(content)
+
+    def test_missing_profile_and_dependency(self):
+        with TemporaryDirectory() as root:
+            workspace = Path(root)
+            content = workspace / 'DH1'
+            content.mkdir()
+            with self.assertRaisesRegex(ValueError, 'Missing stock launcher profile'):
+                with assemble(workspace, content):
+                    self.fail('Missing profile accepted')
+            with self.assertRaisesRegex(ValueError, 'Missing required provider'):
+                list(runtime_files(workspace))
+
+    def test_existing_output_refused_before_assembly(self):
+        with TemporaryDirectory() as root:
+            output = Path(root)
+            rom = output / 'test.rom'
+            rom.write_bytes(b'fixture')
+            image = output / 'AmigaVision-Portable-ECS-test.hdf'
+            image.write_bytes(b'previous image')
+            args = SimpleNamespace(kickstart=rom, output=output, variant='ECS', version='test', xz=False)
+            with self.assertRaisesRegex(FileExistsError, 'Output already exists'):
+                build(args)
+            self.assertEqual(image.read_bytes(), b'previous image')
+
+    def test_publish_rolls_back_when_final_name_races(self):
+        with TemporaryDirectory() as root:
+            candidate, output = Path(root) / 'candidate', Path(root) / 'output'
+            candidate.mkdir()
+            output.mkdir()
+            names = ['fixture.sha256', 'fixture.hdf']
+            for name in names:
+                (candidate / name).write_bytes(b'candidate')
+            (output / 'fixture.hdf').write_bytes(b'existing')
+            with self.assertRaises(FileExistsError):
+                publish(candidate, output, names)
+            self.assertEqual((output / 'fixture.hdf').read_bytes(), b'existing')
+            self.assertFalse((output / 'fixture.sha256').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

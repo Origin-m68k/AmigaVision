@@ -406,8 +406,7 @@ def yaml_load(yaml_path: str):
 # -----------------------------------------------------------------------------
 # database functions
 
-def get_db(verbose: bool):
-    sqlite3_path = "data/db/titles.sqlite3"
+def get_db(verbose: bool, sqlite3_path="data/db/titles.sqlite3"):
     csv_path = "data/db/titles.csv"
 
     update_sqlite3 = False

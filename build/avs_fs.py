@@ -58,7 +58,7 @@ def extract_base_image(base_hdf: str, dest: str, use_cache=True):
         util.rm_path(unpack_dest)
     return False
 
-def calculate_pfs_partitions(clone_path, image_size_bytes=0, boot_extra_bytes=0):
+def calculate_pfs_partitions(clone_path, image_size_bytes=0, boot_extra_bytes=0, *, content_device=None):
     FS_OVERHEAD = 1.05 # filesystem size fudge factor
     SECTOR_SIZE = 512 # fixed
     BLOCK_SIZE = 512 # amiga only support RDBs with a 512 byte block size
@@ -71,12 +71,19 @@ def calculate_pfs_partitions(clone_path, image_size_bytes=0, boot_extra_bytes=0)
     total_cyls = num_cyls_rdb
 
     partitions = [] # (partition name, cylinders)
-    for f in sorted(os.listdir(clone_path)):
+    directories = ["DH1"] if content_device is not None else sorted(os.listdir(clone_path))
+    for f in directories:
         if util.is_dir(util.path(clone_path, f)) and is_amiga_devicename(f):
             mb_free = 80 if f == "DH0" else 40
             cyls = math.ceil((FS_OVERHEAD * (util.get_dir_size(util.path(clone_path, f), BLOCK_SIZE) + (mb_free * 1024 * 1024)) + (boot_extra_bytes if f == "DH0" else 0)) / cylinder_size)
             partitions.append(("DH" + str(len(partitions)), cyls))
             total_cyls += cyls
+    if content_device is not None:
+        if image_size_bytes or boot_extra_bytes:
+            raise ValueError("Content-only sizing does not accept a disk limit or boot reserve")
+        if not partitions:
+            raise ValueError("Missing staged DH1 content")
+        return [(content_device, partitions[0][1])]
     if image_size_bytes:
         if [name for name, _ in partitions] != ["DH0", "DH1"]:
             raise ValueError("Fixed-size images require DH0 and DH1")
@@ -89,7 +96,7 @@ def calculate_pfs_partitions(clone_path, image_size_bytes=0, boot_extra_bytes=0)
         partitions = [("DH0", boot_cylinders), ("DH1", data_cylinders)]
     return partitions
 
-def build_pfs(hdf_path, clone_path, verbose, partitions=None):
+def build_pfs(hdf_path, clone_path, verbose, partitions=None, *, first_bootable=True):
     SECTOR_SIZE = 512 # fixed
     BLOCK_SIZE = 512 # amiga only support RDBs with a 512 byte block size
     DIRECT_SCSI = True
@@ -137,7 +144,7 @@ def build_pfs(hdf_path, clone_path, verbose, partitions=None):
     if verbose:
         print(" > Adding partitions...")
 
-    # add boot partition
+    # Add the first partition at the beginning of usable space.
     part = partitions.pop(0)
     if verbose: print("    > {} ({}MB)".format(part[0], (part[1] * cylinder_size) // (1024 * 1024)))
     r = subprocess.run([
@@ -151,8 +158,7 @@ def build_pfs(hdf_path, clone_path, verbose, partitions=None):
         "max_transfer=0x0001FE00",
         "mask=0x7FFFFFFE",
         "num_buffer={}".format(num_buffers),
-        "bootable=True",
-        "pri=1"
+        *(["bootable=True", "pri=1"] if first_bootable else [])
     ], stdout=subprocess.PIPE, check=True)
 
     # add subsequent partitions

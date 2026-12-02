@@ -487,35 +487,45 @@ Launcher BGM is disabled by default. Full Mini builds verify that the standalone
 root Music module exists after waiting for PFS delayed writes, before accepting the image.
 Recheck the finished image after changing shared curated lists or artwork.
 
-### Portable ECS (source review)
+### Portable ECS and AGA
 
-The additive `portable-ecs` target uses Hst Imager 2.0.719 and the final raw
-`AmigaVision-Amiga-ECS-2026.11.29.img`. Keep the input immutable. This
-proposal ends at source review. A new HDF build requires separate approval.
+Run `make portable-ecs` or `make portable-aga` separately. Set AVSCONTENT
+to the stock archive and Music library. Supply a populated native AV-Base
+via AVSBASE (or use the usual sibling checkout). It must include the stock
+commands, libraries and Kickstart/RTB providers used by Portable. The
+selected stock layers supply the variant's WHDLoad.prefs. A PiStorm base
+with a wrapper can supply the original executable as C/WHDLoad.ori.
+The Amiberry executable (AMIBERRYBIN) and an authorised cloner ROM
+(KICKSTART_ROM) are used on the build host.
 
-The packager copies DH1, including both stock profiles, onto a non-bootable
-AVP0 PFS partition using the upstream driver and sizing calculation. It adds
-the IconX launcher, its icon, ReadMe.txt and Runtime. The inclusion table in
-`portable_ecs.py` identifies stock helpers and `S/WHDLoad.prefs` by their
-original DH0 paths. Copy the preferences byte for byte into `Runtime/S/` as
-an ordinary file. A future AGA Portable build must take that file from its
-matching built AGA system partition. The fourteen Kickstart/RTB files come
-only from the authorised local image. Preserve their metadata. Keep all ROM
-bytes outside review materials and publication unless rights have been established.
+The stock preparation pipeline produces both launcher profiles and full
+DH1 content in a fresh variant-specific workspace under PORTABLE_TEMP.
+The Portable packager adds the frozen launcher and the dependencies in
+`build/portable-runtime.tsv`. The build writes a single non-bootable,
+automountable RDB/PDS3 HDF with `filenamesize=107`. The supplied PFS3
+handler can store 106 filename bytes at that setting. The packager rejects
+longer paths before copying to prevent truncation and collisions. Device
+names are AVPECS and AVPAGA. Volume names are AmigaVision ECS and
+AmigaVision AGA.
 
-Verification requires the exact Portable path set, stock file metadata and
-byte read-back of Runtime and all three custom files. Generated entries have
-checked types, sizes, protection and comments. Their dates are staging dates.
-The stock DH1 inventory check remains separate. The historical candidate had
-13,377 directory-date exceptions and 44 targeted file matches. Its full byte
-comparison was interrupted. See the packaged ReadMe.txt for the host contract.
+PORTABLE_OUT defaults to AVSDEST/portable. The output is
+AmigaVision-Portable-ECS-<DISTRO_DATE>.hdf or
+AmigaVision-Portable-AGA-<DISTRO_DATE>.hdf with SHA-256, MD5 and build
+provenance. PORTABLE_XZ=1 also emits an XZ-compressed artifact with its
+own checksums. Raw HDF is the default. Outputs are exclusive, so use a
+new version or output directory for another build. Portable targets are
+independent of the standard distros matrix.
 
-Before a full build, independently pin snapshot size (15,799,762,944),
-SHA-256 (`44254c6f79c5c5165ed8286a7eee308437ec2b644cd8848b4b09e1da54d1f8bf`)
-and the peeled release tag (`539bd59d0ad2634a62ee2a2ec0c3ffd8686d8826`).
-Record the actual frozen input identity. Separate full byte coverage from
-the directory-date exception currently coupled to `--smoke-test`. Resolve
-the date transfer or explicitly approve and enumerate exceptions. Require
-full DH1 byte verification. Stage HDF, SHA-256, compatibility MD5 and the
-verification manifest together and publish the complete unit without
-clobbering any member. The existing publisher still needs that change.
+For development, point AVSCONTENT at an isolated archive subset. Check
+the missing-archive diagnostics, stock selection, both profiles, and
+the native image inventory. Keep fixture outputs in a separate directory
+and label the version as a development build. The stock ECS selection
+requires the archives named by its explicit version overrides. The printed workspace
+contains the stock preparation tree and guest clone diagnostics.
+
+Mount the HDF alongside an independent AmigaOS installation in an
+emulator, or transfer the content tree using a metadata-preserving Amiga
+copy onto a suitable existing partition. AmigaOS/Kickstart 3.0 is the
+intended minimum, subject to testing. The storage driver must safely
+address the entire partition. Dedicated-device and PiStorm additional
+disk deployment require separate validation.

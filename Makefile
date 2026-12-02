@@ -23,9 +23,6 @@ PISTORM_MODEL ?= pistorm32lite
 PISTORM_HDF ?= $(if $(filter pistorm,$(PISTORM_MODEL)),$(ECS_HDF),$(AMIGAVISION_HDF))
 PISTORM_ROM ?= $(KICKSTART_ROM)
 PISTORM_OUTPUT ?=
-PORTABLE_ECS_OUTPUT ?= AmigaVision-Portable-ECS.hdf
-PORTABLE_ECS_SOURCE ?=
-HSTIMAGERBIN ?= hst.imager
 ECS_HDF ?= ${AVSDEST}/AmigaVision-ECS.hdf
 EMULATORS_ARCHIVE ?= auto
 WINDOWS_INSTALLER ?=
@@ -69,11 +66,14 @@ default: help
 IMAGE_UPDATE_ARGS ?= --incremental
 IMAGE_CLONE_ARGS ?=
 BASE_IMAGE_ARGS ?=
-IMAGE_PREP_CMD = pipenv run build/avs_imager.py $(IMAGE_UPDATE_ARGS) $(BASE_IMAGE_ARGS) -c configs/AmigaVision.yaml --all-games --all-demoscene -d ${AVSCONTENT}/extra_dirs/Music::DH1:Music -o "$(subst ",,${AVSDEST})" --temp-dir "$(subst ",,${AVSTEMP})"
+STOCK_CONTENT_ARGS = --all-games --all-demoscene -d ${AVSCONTENT}/extra_dirs/Music::DH1:Music
+AGA_CONFIG_ARGS = -c configs/AmigaVision.yaml
+ECS_CONFIG_ARGS = -c configs/AmigaVision-ECS.yaml --chipset-profile ecs
+IMAGE_PREP_CMD = pipenv run build/avs_imager.py $(IMAGE_UPDATE_ARGS) $(BASE_IMAGE_ARGS) $(AGA_CONFIG_ARGS) $(STOCK_CONTENT_ARGS) -o "$(subst ",,${AVSDEST})" --temp-dir "$(subst ",,${AVSTEMP})"
 MINI_IMAGE_PREP_CMD = pipenv run build/avs_imager.py --image-size-bytes 0 --boot-extra-bytes 0 $(MINI_IMAGE_UPDATE_ARGS) $(BASE_IMAGE_ARGS) -c configs/AmigaVision-Mini.yaml --auto-lists --single-image-hires -d "$(subst ",,${AVSCONTENT})/extra_dirs/LessMusic/Jan Reinert Karlsen (Interphace) - To the Beach.mod::DH1:Music/Jan Reinert Karlsen (Interphace) - To the Beach.mod" -o "$(subst ",,${AVSDEST})" --temp-dir "$(MINI_TEMP)"
 TEST_IMAGE_PREP_CMD = pipenv run build/avs_imager.py $(IMAGE_UPDATE_ARGS) $(BASE_IMAGE_ARGS) -c configs/Test.yaml --auto-lists -o "$(subst ",,${AVSDEST})"
 TEST_DRY_PREP_CMD = pipenv run build/avs_imager.py $(IMAGE_UPDATE_ARGS) $(BASE_IMAGE_ARGS) -c configs/Test.yaml --only-avs-tree --auto-lists -o "$(subst ",,${AVSDEST})"
-ECS_IMAGE_PREP_CMD = pipenv run build/avs_imager.py $(ECS_IMAGE_UPDATE_ARGS) $(BASE_IMAGE_ARGS) -c configs/AmigaVision-ECS.yaml --chipset-profile ecs --temp-dir "$(ECS_TEMP)" --all-games --all-demoscene -d ${AVSCONTENT}/extra_dirs/Music::DH1:Music -o "$(subst ",,${AVSDEST})"
+ECS_IMAGE_PREP_CMD = pipenv run build/avs_imager.py $(ECS_IMAGE_UPDATE_ARGS) $(BASE_IMAGE_ARGS) $(ECS_CONFIG_ARGS) --temp-dir "$(ECS_TEMP)" $(STOCK_CONTENT_ARGS) -o "$(subst ",,${AVSDEST})"
 MAKE_MANIFESTS_CMD = pipenv run build/avs_index.py --make-manifests --only-missing
 MAKE_LISTINGS_CMD = $(PYTHON) build/generate_listings.py "$(subst ",,${AVSTEMP})/DH1/AVS-MedRes" "$(subst ",,${DISTRO_LISTINGS_DIR})"
 FINALIZE_MAIN_IMAGE = test -f "$(subst ",,${AMIGAVISION_HDF})"
@@ -101,6 +101,9 @@ help:
 		'Prompt once for the release version and output directory, then build all distribution artifacts unattended.' \
 		'' \
 		'Other useful targets:' \
+		'' \
+		'make portable-ecs / make portable-aga' \
+		'Build a Portable content HDF for an existing AmigaOS installation.' \
 		'' \
 		'make ecs-artwork' \
 		'Pre-render changed ECS thumbnails from the existing high-resolution IFF masters, without dithering.' \
@@ -493,10 +496,28 @@ clean-build:
 		"$(subst ",,${AVSDEST})/AmigaVision-Mini.hdf" \
 		"$(subst ",,${AVSDEST})/AmigaVision-Mini.uae"
 
-portable-ecs:
+# Run Portable builds separately. Each invocation keeps its own preparation workspace.
+PORTABLE_OUT ?= $(subst ",,$(AVSDEST))/portable
+PORTABLE_TEMP ?= $(PORTABLE_OUT)/work
+PORTABLE_RUN ?= pipenv run
+PORTABLE_XZ ?= 0
+.PHONY: portable-ecs portable-aga
+portable-ecs: PORTABLE_VARIANT = ECS
+portable-ecs: PORTABLE_CONFIG_ARGS = $(ECS_CONFIG_ARGS)
+portable-aga: PORTABLE_VARIANT = AGA
+portable-aga: PORTABLE_CONFIG_ARGS = $(AGA_CONFIG_ARGS)
+portable-ecs portable-aga:
 	$(call print-start-time)
-	@test -n "$(PORTABLE_ECS_SOURCE)" || { echo "Set PORTABLE_ECS_SOURCE to the final raw Amiga ECS release image."; exit 1; }
-	@$(PYTHON) build/portable_ecs.py --source "$(PORTABLE_ECS_SOURCE)" --output "$(PORTABLE_ECS_OUTPUT)" --hst-imager "$(HSTIMAGERBIN)"
+	@set -eu; \
+	mkdir -p "$(PORTABLE_TEMP)" "$(PORTABLE_OUT)"; \
+	work=$$(mktemp -d "$(PORTABLE_TEMP)/$(PORTABLE_VARIANT).XXXXXXXX"); \
+	echo "Portable $(PORTABLE_VARIANT) workspace: $$work"; \
+	AVSTEMP="$$work" AVSCACHE_ROOT="$$work/cache" $(PORTABLE_RUN) build/avs_imager.py \
+		--prepare-only --no-build-cache $(BASE_IMAGE_ARGS) $(PORTABLE_CONFIG_ARGS) $(STOCK_CONTENT_ARGS) \
+		--temp-dir "$$work" -o "$(PORTABLE_OUT)"; \
+	$(PORTABLE_RUN) python build/package_portable.py --workspace "$$work" --variant $(PORTABLE_VARIANT) \
+		--output "$(PORTABLE_OUT)" --version "$(DISTRO_DATE)" --amiberry "$(AMIBERRYBIN)" \
+		--kickstart "$(subst ",,$(KICKSTART_ROM))" $(if $(filter 1,$(PORTABLE_XZ)),--xz --xz-preset "$(AMIGA_XZ_PRESET)")
 
 # Standalone PiStorm targets; both variants are also included in distros.
 pistorm-ecs: PISTORM_MODEL = pistorm
