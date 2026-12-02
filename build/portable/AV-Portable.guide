@@ -31,7 +31,7 @@ preferences and software instead of booting a complete AmigaVision
 system image.
 
 The AGA and ECS catalogue variants are distinct from the High and
-Medium launcher resolutions. Both resolutions are supplied.
+Medium launcher resolutions. The stock High and Medium profiles are required by this launcher.
 
 The launcher establishes the temporary environment needed by the
 existing AmigaVision application and releases its own temporary system
@@ -49,7 +49,8 @@ we recommend the prebuilt bootable AmigaVision images instead.
 
 @NODE REQUIREMENTS "Requirements"
 
-Use a normally initialised AmigaOS 3.0 or later (Kickstart V39 or later)
+The intended minimum is a normally initialised AmigaOS 3.0 installation
+(Kickstart V39 or later)
 with C:IconX for Workbench launch, lowlevel.library and diskfont.library.
 Kickstart 2.04/2.05 (V37) and V38 are unsupported but may be tried after
 explicit confirmation. Compatibility with these older hosts has not
@@ -142,7 +143,9 @@ Favourites need a writable filesystem with long filename and soft-link
 support. Check write permissions and free space. The launcher checks
 basic access, not writability. Saved games and favourites can travel
 with the installation; stock launcher and machine-specific preferences
-generally stay on each host in ENV: and ENVARC:.
+generally stay on each host in ENV: and ENVARC:. Use stock Options to
+set the WHDLoad quit key. AmigaOS restores the archived selection at
+reboot.
 
 AmigaVision Portable never edits your WHDLoad preferences. When using
 the bundled WHDLoad and no host S:WHDLoad.prefs exists, it temporarily
@@ -394,11 +397,13 @@ For display failures see @{"NTSC requirements" LINK REQUIREMENTS}.
 
 @{B}Compatibility@{UB}
 
-The officially supported OS baseline is 3.0. The revised launcher needs
-native regression testing on that baseline; older OS compatibility,
-read-only content, wider title coverage, physical hardware, AGA/RTG and
-MiSTer compatibility remain to be established. Back up content before
-using any stock Options that remove titles.
+AmigaOS 3.0 is the intended minimum. The earlier ECS overlay passed
+a Workbench 3.0 launch and exit smoke test in Copperline. The updated
+WHDLoad preference fallback was tested on Workbench 3.1. ECS has also
+passed physical A600 PiStorm16 acceptance. Physical A1200 AGA,
+read-only content, wider title coverage, AGA/RTG and MiSTer
+compatibility remain to be verified. Back up content before using
+any stock Options that remove titles.
 
 @{"Saves and preferences" LINK SAVES}    @{"WHDLoad and Runtime" LINK RUNTIME}
 

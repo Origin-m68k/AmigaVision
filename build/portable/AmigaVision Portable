@@ -278,6 +278,12 @@ IF NOT EXISTS ENVARC:AVS
     SKIP DropSaves
   ENDIF
 ENDIF
+; WHDLoad QuitKey is deliberately not initialised by Portable.
+; An absent preference may indicate either a first-time user
+; or a user who has explicitly selected Default in Options.
+; Preserve upstream behaviour and leave QuitKey management
+; to AmigaVision's existing preference handling.
+
 ; Music-enabled startup can fail intermittently on a 68000. Set a
 ; volatile default only when no active preference exists.
 IF NOT EXISTS ENV:AVS/mod_play_disabled

@@ -7,7 +7,8 @@ host, use a prebuilt bootable AmigaVision image instead.
 
 Requirements
 ------------
-- Normally initialised AmigaOS 3.0 or later (Kickstart V39 or later).
+- Intended minimum is a normally initialised AmigaOS 3.0 installation
+  (Kickstart V39 or later). See the User Guide for tested configurations.
   Kickstart 2.04/2.05 (V37) or V38 may be tried with a warning; these
   configurations are unsupported and compatibility is not established.
 - C:IconX for Workbench launch; lowlevel.library and diskfont.library.
