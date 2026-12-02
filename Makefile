@@ -1,7 +1,7 @@
 -include .env
 export
 .DEFAULT_GOAL := default
-.PHONY: default help env env-rm update updates pull-archives import-notwhdl-demos initial-downloads index index-add-missing prune-missing-archives manifests missing-manifests verify-manifests prune-manifests prune-manifests-apply sync-manifests sync-manifests-apply promote-newer-archives missing-images fetch-images fetch-images-interactive convert-images sync-images listings sqlite csv screenshots invalidate-build-cache prepare-image-temp image image-amiberry clone-amiberry mini-image test-image test-dry pi cd32 distros make-distros mister emulators mini amiga amiga-ecs pistorm pistorm-ecs clean clean-temp clean-build
+.PHONY: default help env env-rm update updates pull-archives import-notwhdl-demos initial-downloads index index-add-missing prune-missing-archives manifests missing-manifests verify-manifests prune-manifests prune-manifests-apply sync-manifests sync-manifests-apply promote-newer-archives missing-images fetch-images fetch-images-interactive convert-images sync-images listings sqlite csv screenshots invalidate-build-cache prepare-image-temp image image-amiberry clone-amiberry mini-image test-image test-dry pi cd32 distros make-distros mister emulators mini amiga amiga-ecs pistorm pistorm-ecs portable-ecs clean clean-temp clean-build
 
 PYTHON ?= python3.11
 PIP_BUILD_CONSTRAINT ?= $(CURDIR)/build/pip-build-constraints.txt
@@ -23,6 +23,9 @@ PISTORM_MODEL ?= pistorm32lite
 PISTORM_HDF ?= $(if $(filter pistorm,$(PISTORM_MODEL)),$(ECS_HDF),$(AMIGAVISION_HDF))
 PISTORM_ROM ?= $(KICKSTART_ROM)
 PISTORM_OUTPUT ?=
+PORTABLE_ECS_OUTPUT ?= AmigaVision-Portable-ECS.hdf
+PORTABLE_ECS_SOURCE ?=
+HSTIMAGERBIN ?= hst.imager
 ECS_HDF ?= ${AVSDEST}/AmigaVision-ECS.hdf
 EMULATORS_ARCHIVE ?= auto
 WINDOWS_INSTALLER ?=
@@ -167,6 +170,9 @@ help:
 		'' \
 		'make amiga-ecs' \
 		'Package the built ECS image as .img.xz for Raspberry Pi Imager.' \
+		'' \
+		'make portable-ecs' \
+		'Package the final stock ECS content as a non-bootable Workbench HDF.' \
 		'' \
 		'make pistorm' \
 		'Experimental PiStorm32-lite image from the built AGA HDF.' \
@@ -486,6 +492,11 @@ clean-build:
 	@rm -f "$(subst ",,${AVSDEST})/AmigaVision.hdf" \
 		"$(subst ",,${AVSDEST})/AmigaVision-Mini.hdf" \
 		"$(subst ",,${AVSDEST})/AmigaVision-Mini.uae"
+
+portable-ecs:
+	$(call print-start-time)
+	@test -n "$(PORTABLE_ECS_SOURCE)" || { echo "Set PORTABLE_ECS_SOURCE to the final raw Amiga ECS release image."; exit 1; }
+	@$(PYTHON) build/portable_ecs.py --source "$(PORTABLE_ECS_SOURCE)" --output "$(PORTABLE_ECS_OUTPUT)" --hst-imager "$(HSTIMAGERBIN)"
 
 # Standalone PiStorm targets; both variants are also included in distros.
 pistorm-ecs: PISTORM_MODEL = pistorm

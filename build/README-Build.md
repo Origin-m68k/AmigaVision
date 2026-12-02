@@ -486,3 +486,34 @@ packaging reject HDF files exceeding FAT32's 4,294,967,295-byte file limit.
 Launcher BGM is disabled by default. Full Mini builds verify that the standalone
 root Music module exists after waiting for PFS delayed writes, before accepting the image.
 Recheck the finished image after changing shared curated lists or artwork.
+
+### Portable ECS (source review)
+
+The additive `portable-ecs` target uses Hst Imager 2.0.719 and the final raw
+`AmigaVision-Amiga-ECS-2026.11.29.img`. Keep the input immutable. This
+proposal ends at source review. A new HDF build requires separate approval.
+
+The packager copies DH1, including both stock profiles, onto a non-bootable
+AVP0 PFS partition using the upstream driver and sizing calculation. It adds
+the IconX launcher, its icon, ReadMe.txt and Runtime. The inclusion table in
+`portable_ecs.py` identifies the twelve non-ROM files by their original DH0
+paths. The fourteen Kickstart/RTB files come only from the authorised local
+image. Preserve their metadata. Keep all ROM bytes outside review materials
+and publication unless rights have been established.
+
+Verification requires the exact Portable path set, stock file metadata and
+byte read-back of Runtime and all three custom files. Generated entries have
+checked types, sizes, protection and comments. Their dates are staging dates.
+The stock DH1 inventory check remains separate. The historical candidate had
+13,377 directory-date exceptions and 44 targeted file matches. Its full byte
+comparison was interrupted. See the packaged ReadMe.txt for the host contract.
+
+Before a full build, independently pin snapshot size (15,799,762,944),
+SHA-256 (`44254c6f79c5c5165ed8286a7eee308437ec2b644cd8848b4b09e1da54d1f8bf`)
+and the peeled release tag (`539bd59d0ad2634a62ee2a2ec0c3ffd8686d8826`).
+Record the actual frozen input identity. Separate full byte coverage from
+the directory-date exception currently coupled to `--smoke-test`. Resolve
+the date transfer or explicitly approve and enumerate exceptions. Require
+full DH1 byte verification. Stage HDF, SHA-256, compatibility MD5 and the
+verification manifest together and publish the complete unit without
+clobbering any member. The existing publisher still needs that change.

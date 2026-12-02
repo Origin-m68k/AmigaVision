@@ -1,0 +1,415 @@
+@DATABASE "AmigaVision Portable"
+
+@NODE MAIN "AmigaVision Portable - User Guide"
+
+@{B}AmigaVision Portable@{UB}
+AGA and ECS
+
+Run AmigaVision from your own AmigaOS installation.
+
+@{"Introduction" LINK INTRO}         What AmigaVision Portable is
+@{"Requirements" LINK REQUIREMENTS}         Host and storage requirements
+@{"Getting started" LINK START}      Installation and launching
+@{"Saves and preferences" LINK SAVES} Backups and save configuration
+@{"Read-only content" LINK READONLY}    Advanced storage configuration
+@{"WHDLoad and Runtime" LINK RUNTIME}  Host providers and fallbacks
+@{"Display and music" LINK DISPLAY}    Launcher profiles and Options
+@{"MiSTer integration" LINK MISTER}   Experimental support
+@{"Shell use" LINK SHELL}             Advanced launching
+@{"Troubleshooting" LINK TROUBLE}      Diagnostics and recovery
+@{"Credits and licences" LINK CREDITS}
+
+See ReadMe.txt for a plain-text quick start.
+
+@ENDNODE
+
+@NODE INTRO "Introduction"
+
+AmigaVision Portable runs the existing AmigaVision catalogue and
+application from your own AmigaOS installation. Keep your Workbench,
+preferences and software instead of booting a complete AmigaVision
+system image.
+
+The AGA and ECS catalogue variants are distinct from the High and
+Medium launcher resolutions. Both resolutions are supplied.
+
+The launcher establishes the temporary environment needed by the
+existing AmigaVision application and releases its own temporary system
+resources on orderly exit. It does not replace existing host mappings.
+Stock preferences, saved data and loaded libraries may survive exit.
+
+If you do not already have a suitably configured AmigaOS installation,
+we recommend the prebuilt bootable AmigaVision images instead.
+
+@{"Getting started" LINK START}
+
+@{"Return to contents" LINK MAIN}
+
+@ENDNODE
+
+@NODE REQUIREMENTS "Requirements"
+
+Use a normally initialised AmigaOS 3.0 or later (Kickstart V39 or later)
+with C:IconX for Workbench launch, lowlevel.library and diskfont.library.
+Kickstart 2.04/2.05 (V37) and V38 are unsupported but may be tried after
+explicit confirmation. Compatibility with these older hosts has not
+been established. Versions below V37 are rejected; V37 is the documented
+WHDLoad baseline, not a verified minimum for the entire application.
+
+The content volume must support long filenames used by the catalogue
+and titles. A separate host boot volume can use traditional FFS with its
+30-character filename limit. AmigaVision Portable's own host preferences,
+RAM files and lock drawer fit that limit.
+
+Your host must safely address the entire content volume. A partition
+below 4 GiB can still extend beyond the addressing limit of the host
+storage driver. AmigaVision Portable leaves filesystem settings and
+storage drivers to the host.
+
+AGA titles need suitable AGA hardware or emulation. Some original titles
+need additional hardware, drives or host software. The required assigns
+Data:, AVS:, AGS: and WHD0: must be free. Both launcher profiles, WHD and
+Runtime must be present. See @{"WHDLoad and Runtime" LINK RUNTIME} for other dependencies.
+
+@{B}NTSC monitor modes@{UB}
+
+Both launcher profiles use NTSC monitor modes. If DEVS:Monitors/NTSC is
+missing, open SYS:Storage/Monitors in Workbench and copy the supplied
+NTSC monitor driver (with its icon if present) to DEVS:Monitors. Reboot
+AmigaOS. The launcher checks for the driver file; its presence alone
+does not prove that the modes are active.
+
+@{"Troubleshooting" LINK TROUBLE}
+
+@{"Return to contents" LINK MAIN}
+
+@ENDNODE
+
+@NODE START "Getting started"
+
+Mount the AmigaVision Portable content volume. If using a matching
+overlay archive, extract its files into the root of the existing
+AmigaVision content or its installation drawer. Keep the files together
+and preserve Amiga protection bits (including both script bits).
+
+Expected installation layout:
+
+  AmigaVision Portable
+  AmigaVision Portable.info
+  AV-Portable (Debug)
+  AV-Portable (Debug).info
+  AV-Portable.guide
+  AV-Portable.guide.info
+  ReadMe.txt
+  Runtime/
+  AVS/
+  AVS-MedRes/
+  WHD/
+  ... other existing content ...
+
+The WHDSaves drawer may be created if needed. An overlay needs matching
+existing content; the launcher files are not a complete catalogue.
+
+Open the installation drawer in Workbench and double-click the
+AmigaVision Portable icon. Use Window > Show > All Files if you need
+to locate ReadMe.txt. Open the User Guide icon with MultiView; if your
+host lacks a compatible viewer, the guide is also plain ASCII text.
+
+To keep a launcher on the desktop, select its icon and choose Leave Out
+from the Workbench Icons menu. Use Put Away to return it to its drawer.
+
+Choose Exit to Workbench in AmigaVision to end a session. The normal
+startup console closes after a successful exit. Errors pause so you
+can read them. Do not remove media or change assigns while running.
+
+@{"Saves and preferences" LINK SAVES}
+
+@{"Return to contents" LINK MAIN}
+
+@ENDNODE
+
+@NODE SAVES "Saves and preferences"
+
+@{B}Back up saves and favourites before replacing the content volume.@{UB}
+
+AmigaVision Portable uses an existing host WHDSaves: assign first.
+Otherwise it uses or creates WHDSaves on optional Saves:, or within
+the installation when Saves: is absent. The temporary assign is removed
+on orderly exit; the drawer and saved data remain. An unknown assign
+status prevents selecting a potentially incorrect save destination.
+
+Favourites need a writable filesystem with long filename and soft-link
+support. Check write permissions and free space. The launcher checks
+basic access, not writability. Saved games and favourites can travel
+with the installation; stock launcher and machine-specific preferences
+generally stay on each host in ENV: and ENVARC:.
+
+AmigaVision Portable leaves your WHDLoad preferences alone. The SavePath
+setting in S:WHDLoad.prefs is global. For example:
+
+    SavePath=WHDSaves:
+
+If S:WHDLoad.prefs does not exist, WHDLoad uses its defaults. You can
+create a plain-text file there with the line above if desired. Do not
+replace an existing preferences file.
+
+This redirects supported WHDLoad saves to the available WHDSaves:
+destination. If the launcher created that assign, it exists only during
+the session. For WHDLoad outside AmigaVision Portable, supply a persistent
+mapping or choose a suitable custom SavePath. Your existing custom
+SavePath may stay in place. Without redirection, saves may remain in
+title drawers. Back up those saves as well as local WHDSaves before
+replacing the installation. An external save destination is recommended.
+
+@{B}One-time reminder@{UB}
+
+The launcher shows a save protection notice once per host. Press Return
+to continue. This acknowledges the notice; it does not verify your save
+configuration. Future changes to WHDLoad.prefs do not re-arm it. To show
+it again, remove portable_save_advice_checked from both ENV:AVS and
+ENVARC:AVS. If the acknowledgement cannot be archived, the reminder may
+appear again after reboot.
+
+@{"Read-only content" LINK READONLY}    @{"Display and music" LINK DISPLAY}
+
+@{"Return to contents" LINK MAIN}
+
+@ENDNODE
+
+@NODE READONLY "Read-only content"
+
+For write-protected media or a read-only network share, configure a
+separate writable save destination before launching. For example, create
+a drawer on a writable volume (here Work:) and assign:
+
+    MakeDir Work:AmigaVision-Saves
+    Assign WHDSaves: Work:AmigaVision-Saves
+
+Use your actual volume name and skip MakeDir if the drawer exists.
+Configure SavePath as described in @{"Saves and preferences" LINK SAVES}.
+Some titles and stock Options still require writable content. Read-only
+operation is not yet tested; redirecting saves alone does not guarantee
+compatibility.
+
+The stock avs-cd helper searches WHD0:, WHD1: and WHD2: for the title
+drawer, in that order. The launcher supplies WHD0: from its WHD drawer.
+WHD1: and WHD2: remain host-owned.
+
+@{"Return to contents" LINK MAIN}
+
+@ENDNODE
+
+@NODE RUNTIME "WHDLoad and Runtime"
+
+@{B}WHDLoad@{UB}
+
+An existing host WHDLoad takes precedence, including a PiStorm wrapper.
+If WHDLoad cannot be found on the host command path, the launcher adds
+Runtime/WHDLoad for the session. The bundled executable does not replace
+host WHDLoad or its preferences. If neither is available, a warning is
+shown; WHDLoad titles will not start but other content may still work.
+Individual titles may require a newer version of WHDLoad.
+
+@{B}Kickstarts@{UB}
+
+WHDLoad 17.0 or later supports the WHDCOMMON: mechanism used here. If
+WHDCOMMON: is absent, the launcher temporarily assigns it to the bundled
+Runtime/Devs/Kickstarts drawer and removes it on orderly exit. Existing
+host WHDCOMMON: mappings, including ordered multi-assigns, take precedence
+and remain untouched. If you manage that assign yourself, you can
+explicitly include the bundled drawer when required.
+
+Your DEVS:Kickstarts files remain untouched. WHDLoad checks the ROMs and
+RTB files required by each title. If provisioning fails, the launcher
+warns and continues. Titles requiring unavailable ROMs may fail.
+
+@{B}Libraries, fonts and helper commands@{UB}
+
+Host libraries and fonts take precedence. Runtime fallbacks are appended
+only when needed. Some magazines need a compatible WBRun and
+parm.library V9 or later (the supplied WBRun requirement). The bundled
+ptreplay.library supports menu music; the current launcher's exact
+minimum compatible version is not established. The supplied binary
+reports V7.0. Compatible lowlevel.library and diskfont.library must be
+provided by the host; their exact minimum versions remain unverified.
+Compatible AmigaVision bitmap fonts or the Runtime fallback are needed.
+
+File existence does not establish compatibility. DEBUG reports files
+found via LIBS:, which may differ from versions already in memory.
+Loaded libraries may remain resident after the temporary path is removed.
+The dedicated Shell provides the Runtime command path; existing host
+commands can take precedence according to the host's search order.
+
+@{"Shell use" LINK SHELL}    @{"Troubleshooting" LINK TROUBLE}
+
+@{"Return to contents" LINK MAIN}
+
+@ENDNODE
+
+@NODE DISPLAY "Display and music"
+
+@{B}Launcher resolution@{UB}
+
+High is the default. Use the stock Options menu to choose Medium.
+Both profiles are provided. Stock Options persists the choice in host
+preferences and on optional Saves:. The external Saves:AVSLauncherResolution
+value takes precedence over the active ENV:AVSLauncherResolution value.
+If no recognised choice exists, High is selected. Other stock preferences
+use host ENV: and ENVARC:; the host restores archived preferences at boot.
+
+@{B}Native title video mode@{UB}
+
+AmigaVision uses NTSC by default when returning from native titles to
+the launcher. This is stock behaviour. Advanced users can set the
+existing AVSVMode environment preference to pal or ntsc. The launcher
+uses ntsc only when no active value exists. This setting is separate
+from the launcher screen mode in AVS.conf and the Workbench screen mode.
+
+@{B}Music@{UB}
+
+Music defaults off for ECS and AGA when no active preference exists.
+This is a temporary compatibility precaution, not an archived preference.
+Existing active preferences take precedence. Enable music in the stock
+Options menu if wanted. Music-enabled startup has failed intermittently
+in a 68000 test environment; the underlying cause remains unverified.
+
+@{"NTSC requirements" LINK REQUIREMENTS}    @{"MiSTer integration" LINK MISTER}
+
+@{"Return to contents" LINK MAIN}
+
+@ENDNODE
+
+@NODE MISTER "MiSTer integration (experimental)"
+
+MiSTer support in AmigaVision Portable is experimental. Physical
+compatibility has not yet been established.
+
+The standard Minimig shared filesystem supports per-title video adjustment
+and title notifications. Mount it in your host AmigaOS and make it
+accessible as MiSTer:. For example, if mounted as SHARE:, use:
+
+    Assign MiSTer: SHARE:
+
+Substitute your actual mounted filesystem name. Run before launching or
+add to your own startup configuration. Mounting, filesystem drivers and
+MiSTer configuration are host responsibilities. The launcher never
+replaces or removes the host mapping. An invalid or inaccessible mapping
+must be corrected by the host; stock helpers may still try to access it.
+
+When the destination is unavailable, the launcher sets the stock volatile
+disable_vadjust flag if absent, and retains it on exit. Providing MiSTer:
+makes integration available but does not automatically enable Overscale.
+If previously launched without MiSTer: during the same boot, use the
+stock Overscale option to enable it once the destination is accessible.
+Leave Overscale disabled on ordinary hosts; the stock Enable option
+calls its helper directly and may request a missing volume.
+
+Stock Overscale Disable uses the preset at:
+
+    SYS:Prefs/Presets/AmigaVision/vadjust-disabled.dat
+
+The launcher can initialise the shared table from Runtime on startup,
+but does not install that preset into SYS:. The host may need the stock
+preset at its original location for immediate Options updates. Detected
+initialisation failures are warnings; stock helpers do not necessarily
+report every internal failure.
+
+@{"Display and music" LINK DISPLAY}
+
+@{"Return to contents" LINK MAIN}
+
+@ENDNODE
+
+@NODE SHELL "Shell use"
+
+Use a dedicated Shell so its command path and local aliases are released
+when it closes. Substitute your actual installation path:
+
+    CD "Games:AmigaVision"
+    Stack 16384
+    Execute "AmigaVision Portable"
+    EndShell
+
+For a diagnostic launch use:
+
+    Execute "AmigaVision Portable" DEBUG
+
+Both Workbench entry points use the same launcher. Routine use requires
+no launcher edits. The script is plain AmigaDOS text; preserve its script
+protection bit if editing or copying it. The launcher uses local session
+variables and temporary assigns rather than installing permanent helpers
+into system drawers. Do not modify mounted media or assigns while running.
+
+@{"Troubleshooting" LINK TROUBLE}
+
+@{"Return to contents" LINK MAIN}
+
+@ENDNODE
+
+@NODE TROUBLE "Troubleshooting"
+
+@{B}DEBUG@{UB}
+
+Double-click AV-Portable (Debug) in Workbench, or use the DEBUG
+switch in a dedicated Shell. Both use the same launcher. Detailed output
+is appended to RAM:AmigaVision-Portable.log after acquiring the session
+lock. Earlier entries remain until reboot or manual deletion. Normal
+launches do not write to the log. If the log cannot be opened initially,
+detailed output goes to the console. The console displays progress,
+warnings and errors, and DEBUG waits for Return on exit.
+
+The log is not a complete console transcript. Early startup failures,
+stock title output and the final lock-release result remain on the
+console. Include these errors and return codes when reporting problems.
+Reported versions are diagnostics, not compatibility checks. Open the
+log in RAM Disk or from a Shell:
+
+    Type RAM:AmigaVision-Portable.log
+
+Copy it to permanent storage before rebooting. Delete it only while no
+session is running if you want a fresh log.
+
+@{B}Interrupted session or cleanup failure@{UB}
+
+The RAM:AmigaVision-Portable.running drawer prevents concurrent sessions
+from using the same global assigns. It is retained if cleanup fails.
+Confirm the application has stopped, copy any diagnostics, then reboot
+AmigaOS to clear residual assigns and the RAM lock. Do not just delete
+the lock or replace an existing host mapping. Persistent preferences and
+saves survive a normal reboot. An application failure alone does not
+retain the lock if cleanup succeeds.
+
+If a required assign is unavailable, inspect the host's Assign output
+and resolve the conflict yourself. If a save destination cannot be
+opened, check its mount, accessibility, permissions and free space.
+For display failures see @{"NTSC requirements" LINK REQUIREMENTS}.
+
+@{B}Compatibility@{UB}
+
+The officially supported OS baseline is 3.0. The revised launcher needs
+native regression testing on that baseline; older OS compatibility,
+read-only content, wider title coverage, physical hardware, AGA/RTG and
+MiSTer compatibility remain to be established. Back up content before
+using any stock Options that remove titles.
+
+@{"Saves and preferences" LINK SAVES}    @{"WHDLoad and Runtime" LINK RUNTIME}
+
+@{"Return to contents" LINK MAIN}
+
+@ENDNODE
+
+@NODE CREDITS "Credits and licences"
+
+AmigaVision is the existing catalogue and application project.
+AmigaVision Portable uses its existing content and selected Runtime
+resources without modifying them. See https://amiga.vision for upstream
+project information, credits and distribution details.
+
+Bundled resources remain subject to their respective licences and
+redistribution conditions. See Runtime/Libs/ptreplay.readme for the
+ptreplay documentation supplied with the Runtime. This guide does not
+change the terms applicable to the original software or ROM images.
+
+@{"Return to contents" LINK MAIN}
+
+@ENDNODE
