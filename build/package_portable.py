@@ -2,7 +2,7 @@
 """Package a fully prepared stock DH1 tree as a Portable content disk."""
 import argparse
 import csv
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 import json
 import os
 from pathlib import Path
@@ -16,8 +16,8 @@ import avs_util  # Load before avs_fs, which shares its utility module.
 from artifact_checksums import write_checksums
 from av_base_tree import ignored_name
 from avs_fs import build_pfs, calculate_pfs_partitions
-from avs_image_update import amiga_component, digest, make_script
-from package_distros import compress_xz
+from avs_image_update import amiga_component, digest, image_lock, make_script
+from package_distros import compress_xz, timed_stage
 
 BUILD = Path(__file__).resolve().parent
 REPO = BUILD.parent
@@ -202,6 +202,11 @@ def build(args):
         raise ValueError(f'Invalid release version: {args.version!r}')
     name = f'AmigaVision-Portable-{args.variant}-{args.version}.hdf'
     device, volume = f'AVP{args.variant}', f'AmigaVision {args.variant}'
+    with image_lock(args.output / name, directory=args.output / '.locks' / name):
+        package_image(args, name, device, volume)
+
+
+def package_image(args, name, device, volume):
     names = artifact_names(name, args.xz)
     for filename in names:
         path = args.output / filename
@@ -213,20 +218,25 @@ def build(args):
     profile = 'ecs' if args.variant == 'ECS' else 'any'
     if state.get('prepared_profile') != profile:
         raise ValueError(f'Missing matching stock preparation for {args.variant}: {args.workspace}')
-    args.output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='.portable-', dir=args.output) as temp:
         candidate = Path(temp)
         image = candidate / name
-        with assemble(args.workspace, content) as runtime:
-            count = validate_names(content)
-            partitions = calculate_pfs_partitions(str(args.workspace), content_device=device)
-            build_pfs(str(image), str(args.workspace), True, list(partitions), first_bootable=False)
+        with ExitStack() as assembly:
+            with timed_stage('Portable runtime assembly and sizing'):
+                runtime = assembly.enter_context(assemble(args.workspace, content))
+                count = validate_names(content)
+                partitions = calculate_pfs_partitions(str(args.workspace), content_device=device)
+            with timed_stage('Portable RDB creation'):
+                build_pfs(str(image), str(args.workspace), True, list(partitions), first_bootable=False)
             disk = image.stat()
             if disk.st_size - disk.st_blocks * 512 > shutil.disk_usage(candidate).free:
                 raise ValueError(f'Insufficient space for {disk.st_size:,}-byte image in {args.output}')
-            clone(args.workspace, image, device, volume, args.amiberry, args.kickstart)
-            rdb = verify_rdb(image, device, partitions[0][1])
-        checksums = write_checksums(image)
+            with timed_stage('Portable guest format and clone'):
+                clone(args.workspace, image, device, volume, args.amiberry, args.kickstart)
+            with timed_stage('Portable RDB validation'):
+                rdb = verify_rdb(image, device, partitions[0][1])
+        with timed_stage('Portable image checksums'):
+            checksums = write_checksums(image)
         if args.xz:
             compressed = candidate / (name + '.xz')
             compress_xz(image, compressed, 'xz', preset=args.xz_preset)
@@ -250,7 +260,8 @@ def build(args):
             'rdb': rdb, 'runtime': runtime, 'checksums': checksums,
         }
         (candidate / (name + '.build.json')).write_text(json.dumps(provenance, indent=2) + '\n')
-        publish(candidate, args.output, names)
+        with timed_stage('Portable output publication'):
+            publish(candidate, args.output, names)
     print(args.output / name, flush=True)
 
 

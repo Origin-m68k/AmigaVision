@@ -514,14 +514,20 @@ AmigaVision-Portable-AGA-<DISTRO_DATE>.hdf with SHA-256, MD5 and build
 provenance. PORTABLE_XZ=1 also emits an XZ-compressed artifact with its
 own checksums. Raw HDF is the default. Outputs are exclusive, so use a
 new version or output directory for another build. Portable targets are
-independent of the standard distros matrix.
+independent of the standard distros matrix. A per-image output lock prevents
+concurrent packaging to the same final name.
 
 For development, point AVSCONTENT at an isolated archive subset. Check
 the missing-archive diagnostics, stock selection, both profiles, and
 the native image inventory. Keep fixture outputs in a separate directory
 and label the version as a development build. The stock ECS selection
-requires the archives named by its explicit version overrides. The printed workspace
-contains the stock preparation tree and guest clone diagnostics.
+requires the archives named by its explicit version overrides. Successful
+builds remove the disposable workspace. Set PORTABLE_KEEP_WORKSPACE=1 to
+retain staging and guest clone diagnostics for development validation.
+Failed preparation is discarded. A packaging failure retains the prepared
+workspace shown in the output for diagnosis or direct retry with
+`pipenv run python build/package_portable.py --help`. Packaging removes
+incomplete image candidates and leaves prior artifacts in place.
 
 Mount the HDF alongside an independent AmigaOS installation in an
 emulator, or transfer the content tree using a metadata-preserving Amiga

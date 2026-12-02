@@ -501,6 +501,7 @@ PORTABLE_OUT ?= $(subst ",,$(AVSDEST))/portable
 PORTABLE_TEMP ?= $(PORTABLE_OUT)/work
 PORTABLE_RUN ?= pipenv run
 PORTABLE_XZ ?= 0
+PORTABLE_KEEP_WORKSPACE ?= 0
 .PHONY: portable-ecs portable-aga
 portable-ecs: PORTABLE_VARIANT = ECS
 portable-ecs: PORTABLE_CONFIG_ARGS = $(ECS_CONFIG_ARGS)
@@ -512,12 +513,25 @@ portable-ecs portable-aga:
 	mkdir -p "$(PORTABLE_TEMP)" "$(PORTABLE_OUT)"; \
 	work=$$(mktemp -d "$(PORTABLE_TEMP)/$(PORTABLE_VARIANT).XXXXXXXX"); \
 	echo "Portable $(PORTABLE_VARIANT) workspace: $$work"; \
-	AVSTEMP="$$work" AVSCACHE_ROOT="$$work/cache" $(PORTABLE_RUN) build/avs_imager.py \
+	if ! AVSTEMP="$$work" AVSCACHE_ROOT="$$work/cache" $(PORTABLE_RUN) build/avs_imager.py \
 		--prepare-only --no-build-cache $(BASE_IMAGE_ARGS) $(PORTABLE_CONFIG_ARGS) $(STOCK_CONTENT_ARGS) \
-		--temp-dir "$$work" -o "$(PORTABLE_OUT)"; \
-	$(PORTABLE_RUN) python build/package_portable.py --workspace "$$work" --variant $(PORTABLE_VARIANT) \
+		--temp-dir "$$work" -o "$(PORTABLE_OUT)"; then \
+		echo "Removing incomplete Portable preparation: $$work"; \
+		rm -rf -- "$$work"; \
+		exit 1; \
+	fi; \
+	if ! $(PORTABLE_RUN) python build/package_portable.py --workspace "$$work" --variant $(PORTABLE_VARIANT) \
 		--output "$(PORTABLE_OUT)" --version "$(DISTRO_DATE)" --amiberry "$(AMIBERRYBIN)" \
-		--kickstart "$(subst ",,$(KICKSTART_ROM))" $(if $(filter 1,$(PORTABLE_XZ)),--xz --xz-preset "$(AMIGA_XZ_PRESET)")
+		--kickstart "$(subst ",,$(KICKSTART_ROM))" $(if $(filter 1,$(PORTABLE_XZ)),--xz --xz-preset "$(AMIGA_XZ_PRESET)"); then \
+		echo "Packaging failed. Prepared Portable workspace retained at $$work"; \
+		exit 1; \
+	fi; \
+	if [ "$(PORTABLE_KEEP_WORKSPACE)" = 1 ]; then \
+		echo "Keeping completed Portable workspace: $$work"; \
+	else \
+		echo "Removing completed Portable workspace: $$work"; \
+		rm -rf -- "$$work"; \
+	fi
 
 # Standalone PiStorm targets; both variants are also included in distros.
 pistorm-ecs: PISTORM_MODEL = pistorm

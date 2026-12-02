@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import avs_util
 import avs_fs
-from avs_image_update import make_script
+from avs_image_update import image_lock, make_script
 from package_portable import assemble, build, publish, runtime_files, validate_names
 
 
@@ -65,6 +65,28 @@ class PortableBuildTests(unittest.TestCase):
             with self.assertRaisesRegex(FileExistsError, 'Output already exists'):
                 build(args)
             self.assertEqual(image.read_bytes(), b'previous image')
+
+    def test_independent_copy_fallback_keeps_source_and_amiga_metadata(self):
+        with TemporaryDirectory() as root:
+            source, staged = Path(root) / 'source', Path(root) / 'staged'
+            source.mkdir()
+            sidecar = '.backdrop.uaem'
+            (source / '.backdrop').write_text('Original')
+            (source / sidecar).write_text('-s--rwed 2020-02-02 22:22:22.00 Comment')
+            with patch.object(avs_util, 'clonefile_tree', return_value=False):
+                avs_util.clone_tree(str(source), str(staged), independent=True)
+            (staged / '.backdrop').write_text('Modified')
+            self.assertEqual((source / '.backdrop').read_text(), 'Original')
+            self.assertEqual((staged / sidecar).read_bytes(), (source / sidecar).read_bytes())
+
+    def test_output_lock_refuses_second_packager(self):
+        with TemporaryDirectory() as root:
+            image = Path(root) / 'fixture.hdf'
+            directory = Path(root) / '.locks' / image.name
+            with image_lock(image, directory=directory):
+                with self.assertRaisesRegex(ValueError, 'Another build'):
+                    with image_lock(image, directory=directory):
+                        self.fail('Concurrent packaging accepted')
 
     def test_publish_rolls_back_when_final_name_races(self):
         with TemporaryDirectory() as root:

@@ -1051,7 +1051,7 @@ def print_add_dir_progress(src_dir: str, verbose: bool, prefix: str = "    > ") 
         if verbose:
             print("{}{}. {} (file)".format(prefix, file_offset + index, name))
 
-def copy_add_dir_with_progress(src_dir: str, dest: str, verbose: bool) -> None:
+def copy_add_dir_with_progress(src_dir: str, dest: str, verbose: bool, *, independent=False) -> None:
     if util.is_file(src_dir):
         util.make_dir(os.path.dirname(dest))
         shutil.copy2(src_dir, dest)
@@ -1068,7 +1068,7 @@ def copy_add_dir_with_progress(src_dir: str, dest: str, verbose: bool) -> None:
     for name in top_dirs:
         src_path = util.path(src_dir, name)
         dest_path = util.path(dest, name)
-        util.clone_tree(src_path, dest_path)
+        util.clone_tree(src_path, dest_path, independent=independent)
 
     for name in top_files:
         src_path = util.path(src_dir, name)
@@ -1878,13 +1878,14 @@ def main():
                         if not (isinstance(dst, str) and dst[0] == "/"):
                             raise ValueError("layer destination malformed: ({})".format(dst))
                         print(" > '{}' -> '{}'".format(src, dst))
-                        util.clone_tree(src_dir, util.path(clone_path, dst[1:]))
+                        # Prepared layers can be modified by subsequent stock steps.
+                        util.clone_tree(src_dir, util.path(clone_path, dst[1:]), independent=args.prepare_only)
 
         # Base layers put shared options/notes at AVS. Medium-resolution builds
         # merge them into their separate tree; ECS already builds at AVS.
         shared_layer = util.path(amiga_data_path, "AVS")
         if shared_layer != amiga_avs_path and util.is_dir(shared_layer):
-            util.clone_tree(shared_layer, amiga_avs_path)
+            util.clone_tree(shared_layer, amiga_avs_path, independent=args.prepare_only)
             util.rm_path(shared_layer)
 
         # copy additional directories
@@ -1913,7 +1914,7 @@ def main():
                             dest = util.path(clone_path, d[1].replace(":", "/"))
                             util.rm_path(dest)
                             print(" > '{}' -> '{}'".format(d[0], d[1]))
-                            copy_add_dir_with_progress(d[0], dest, True)
+                            copy_add_dir_with_progress(d[0], dest, True, independent=args.prepare_only)
                             remove_ignored_host_files(dest)
                         else:
                             raise IOError("--add-dir source not found ({})".format(d[0]))
@@ -2056,7 +2057,9 @@ def main():
         # clean output directory
         with timed_step(timings, "cleanup temp tree"):
             # Incremental comparison filters host files in its existing payload walk.
-            if not args.incremental or args.only_avs_tree:
+            if args.prepare_only:
+                remove_ignored_host_files(clone_path)
+            elif not args.incremental or args.only_avs_tree:
                 for r, _, f in os.walk(clone_path):
                     for name in f:
                         if name == ".DS_Store":

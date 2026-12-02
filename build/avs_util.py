@@ -220,8 +220,11 @@ def clonefile_tree(src: str, dst: str) -> bool:
     )
     return result.returncode == 0
 
-def clone_tree(src: str, dst: str):
+def clone_tree(src: str, dst: str, *, independent=False):
     if clonefile_tree(src, dst):
+        return
+    if independent:
+        copytree(src, dst, symlinks=True)
         return
     try:
         linktree(src, dst)

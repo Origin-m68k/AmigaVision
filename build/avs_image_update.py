@@ -409,8 +409,9 @@ def migrate_legacy_manifest(image):
 
 
 @contextmanager
-def image_lock(image):
-    directory = image_cache_directory(image)
+def image_lock(image, *, directory=None):
+    if directory is None:
+        directory = image_cache_directory(image)
     directory.mkdir(parents=True, exist_ok=True)
     legacy_path = Path(str(image) + '.build-lock')
     legacy = None
