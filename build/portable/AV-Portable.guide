@@ -144,14 +144,20 @@ basic access, not writability. Saved games and favourites can travel
 with the installation; stock launcher and machine-specific preferences
 generally stay on each host in ENV: and ENVARC:.
 
-AmigaVision Portable leaves your WHDLoad preferences alone. The SavePath
-setting in S:WHDLoad.prefs is global. For example:
+AmigaVision Portable never edits your WHDLoad preferences. When using
+the bundled WHDLoad and no host S:WHDLoad.prefs exists, it temporarily
+appends Runtime/S to S: to expose the matching stock preferences. These
+include SavePath=WHDSaves:. The addition is removed on orderly exit.
+S: is a global assign; the fallback is visible to other programs during
+the session. Do not change assigns while AmigaVision is running.
+
+Existing host preferences take precedence, even with bundled WHDLoad.
+With host WHDLoad and no preferences file, Portable leaves the host
+configuration unchanged. If desired, set the global preference:
 
     SavePath=WHDSaves:
 
-If S:WHDLoad.prefs does not exist, WHDLoad uses its defaults. You can
-create a plain-text file there with the line above if desired. Do not
-replace an existing preferences file.
+Do not replace an existing preferences file.
 
 This redirects supported WHDLoad saves to the available WHDSaves:
 destination. If the launcher created that assign, it exists only during
@@ -206,8 +212,10 @@ WHD1: and WHD2: remain host-owned.
 An existing host WHDLoad takes precedence, including a PiStorm wrapper.
 If WHDLoad cannot be found on the host command path, the launcher adds
 Runtime/WHDLoad for the session. The bundled executable does not replace
-host WHDLoad or its preferences. If neither is available, a warning is
-shown; WHDLoad titles will not start but other content may still work.
+host WHDLoad or its preferences. If using bundled WHDLoad without host
+preferences, Runtime/S supplies the matching stock WHDLoad.prefs for
+the session. If neither executable is available, a warning is shown;
+WHDLoad titles will not start but other content may still work.
 Individual titles may require a newer version of WHDLoad.
 
 @{B}Kickstarts@{UB}

@@ -28,7 +28,9 @@ Getting started
 IMPORTANT: Saved games and favourites
 -------------------------------------
 Back up saves and favourites BEFORE replacing your content volume.
-Check SavePath in S:WHDLoad.prefs (for example SavePath=WHDSaves:).
+Bundled WHDLoad uses matching stock preferences when no host preferences
+exist (SavePath=WHDSaves:). Existing host preferences are left unchanged;
+check their SavePath setting, including when using a host WHDLoad.
 Saves may still reside on the content volume or in title drawers.
 An external save destination is recommended. See the User Guide.
 

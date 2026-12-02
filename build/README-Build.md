@@ -496,10 +496,12 @@ proposal ends at source review. A new HDF build requires separate approval.
 The packager copies DH1, including both stock profiles, onto a non-bootable
 AVP0 PFS partition using the upstream driver and sizing calculation. It adds
 the IconX launcher, its icon, ReadMe.txt and Runtime. The inclusion table in
-`portable_ecs.py` identifies the twelve non-ROM files by their original DH0
-paths. The fourteen Kickstart/RTB files come only from the authorised local
-image. Preserve their metadata. Keep all ROM bytes outside review materials
-and publication unless rights have been established.
+`portable_ecs.py` identifies stock helpers and `S/WHDLoad.prefs` by their
+original DH0 paths. Copy the preferences byte for byte into `Runtime/S/` as
+an ordinary file. A future AGA Portable build must take that file from its
+matching built AGA system partition. The fourteen Kickstart/RTB files come
+only from the authorised local image. Preserve their metadata. Keep all ROM
+bytes outside review materials and publication unless rights have been established.
 
 Verification requires the exact Portable path set, stock file metadata and
 byte read-back of Runtime and all three custom files. Generated entries have

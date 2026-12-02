@@ -37,6 +37,7 @@ HELPERS = {
     "Fonts": ("Fonts/AmigaVision.font",),
     "Fonts/AmigaVision": ("Fonts/AmigaVision/7", "Fonts/AmigaVision/14"),
     "Libs": ("Libs/ptreplay.library", "Libs/ptreplay.readme"),
+    "S": ("S/WHDLoad.prefs",),
 }
 
 
@@ -237,8 +238,10 @@ def build(args):
             stock_runtime[destination] = boot_entries[parent][(name,)]
             if stock_runtime[destination][0] != 1:
                 raise ValueError(f"Expected stock file: {source_name}")
-            if parent == "S" and int(stock_runtime[destination][3]["$ProtectionBits"]) != 64:
-                raise ValueError(f"Unexpected stock script protection: {source_name}")
+            if parent == "S":
+                expected_bits = 0 if drawer == "S" else 64
+                if int(stock_runtime[destination][3]["$ProtectionBits"]) != expected_bits:
+                    raise ValueError(f"Unexpected stock file protection: {source_name}")
             runtime_sources[destination] = f"{boot}/{source_name}"
     kickstarts_path = f"{boot}/Devs/Kickstarts"
     kickstarts = inventory(args.hst_imager, kickstarts_path)

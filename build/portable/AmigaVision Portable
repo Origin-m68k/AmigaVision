@@ -373,6 +373,7 @@ avs-debug "  Runtime command path: Added"
 ; Keep WHDLoad separate from the always-added helper path. The Shell
 ; may search explicit PATH drawers before C:, including a host wrapper.
 ; Add the bundled executable's drawer only when no host command is found.
+set portableBundledWHD 0
 which >NIL: WHDLoad
 IF NOT "$RC" EQ "0"
   IF EXISTS Data:Runtime/WHDLoad/WHDLoad
@@ -380,6 +381,7 @@ IF NOT "$RC" EQ "0"
     IF WARN
       echo "Warning: Could not add bundled WHDLoad to the command path."
     ELSE
+      set portableBundledWHD 1
       avs-debug "  WHDLoad provider: Bundled fallback path added"
     ENDIF
   ENDIF
@@ -425,6 +427,7 @@ echo "Preparing libraries and fonts..."
 set portableLibs 0
 set portableFonts 0
 set portableCommon 0
+set portablePrefs 0
 IF EXISTS LIBS:ptreplay.library
   IF EXISTS LIBS:parm.library
     SKIP BindFonts
@@ -496,6 +499,37 @@ ELSE
 ENDIF
 
 ; ----------------------------------------------------------------------
+; WHDLoad preferences
+; ----------------------------------------------------------------------
+; WHDLoad reads S:WHDLoad.prefs. Use the matching stock preferences only
+; with the bundled executable and only when the host has no preferences.
+; S: is global: append a dedicated drawer, never replace the host assign.
+; Release only our addition on exit, just like the library/font fallbacks.
+IF EXISTS S:WHDLoad.prefs
+  avs-debug "  WHDLoad preferences: Existing host file retained"
+ELSE
+  IF "$portableBundledWHD" EQ "1"
+    IF EXISTS Data:Runtime/S/WHDLoad.prefs
+      assign S: Data:Runtime/S ADD
+      IF WARN
+        echo "Warning: Could not add bundled WHDLoad preferences."
+      ELSE
+        set portablePrefs 1
+        IF EXISTS S:WHDLoad.prefs
+          avs-debug "  WHDLoad preferences: Bundled fallback available"
+        ELSE
+          echo "Warning: Bundled WHDLoad preferences are not accessible via S:."
+        ENDIF
+      ENDIF
+    ELSE
+      echo "Warning: Bundled WHDLoad.prefs is missing from Runtime/S."
+    ENDIF
+  ELSE
+    avs-debug "  WHDLoad preferences: No host file; host configuration unchanged"
+  ENDIF
+ENDIF
+
+; ----------------------------------------------------------------------
 ; Optional MiSTer integration
 ; ----------------------------------------------------------------------
 ; Use only a destination provided by the host. This checks filesystem
@@ -560,17 +594,25 @@ LAB MiSTerDone
 ; ----------------------------------------------------------------------
 ; WHDLoad save configuration reminder
 ; ----------------------------------------------------------------------
-; One-time advice, not a check of WHDLoad.prefs. The host owns that
-; file and restores the archived acknowledgement at boot.
+; One-time backup advice. Host preferences are never edited or parsed.
+; The host restores the archived acknowledgement at boot.
 IF NOT EXISTS ENV:AVS/portable_save_advice_checked
   echo ""
   echo "Important: Saved games and favourites"
   echo "-------------------------------------"
   echo ""
   echo "Back up your saves before replacing AmigaVision Portable."
-  echo "Check SavePath in S:WHDLoad.prefs. For example:"
-  echo ""
-  echo "  SavePath=WHDSaves:"
+  IF "$portablePrefs" EQ "1"
+    IF EXISTS S:WHDLoad.prefs
+      echo "Bundled WHDLoad preferences use SavePath=WHDSaves:."
+    ELSE
+      echo "Check WHDLoad save redirection; bundled preferences are unavailable."
+    ENDIF
+  ELSE
+    echo "Check SavePath in S:WHDLoad.prefs. For example:"
+    echo ""
+    echo "  SavePath=WHDSaves:"
+  ENDIF
   echo ""
   echo "Saves may still reside on the content volume."
   echo "An external save destination is recommended."
@@ -627,6 +669,15 @@ IF "{DEBUG}" EQ "DEBUG"
 ENDIF
 IF "$portableDebugLog" EQ "1"
   avs-debug "Cleanup"
+ENDIF
+IF "$portablePrefs" EQ "1"
+  assign S: Data:Runtime/S REMOVE
+  IF WARN
+    set portableCleanup 10
+    echo "  Bundled WHDLoad preferences: Release failed"
+  ELSE
+    avs-debug "  Bundled WHDLoad preferences: Removed"
+  ENDIF
 ENDIF
 IF "$portableCommon" EQ "1"
   assign WHDCOMMON:
