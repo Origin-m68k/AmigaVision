@@ -356,8 +356,10 @@ To keep a chosen setting across reboot, copy the variable explicitly:
 
 Automatic adjustment needs both a confirmed MiSTer result and a usable
 MiSTer: share. Select mister only for a host with the correctly configured
-Minimig share already assigned as MiSTer:. It still needs to pass the
-share check. An existing disable_vadjust preference takes precedence.
+Minimig share already assigned as MiSTer:. This setting can cover an
+unknown platform or an Amiga-class fallback. A positive UAE or Pocket
+result makes this selection contradictory and keeps adjustment disabled.
+The share check and any host disable_vadjust preference still apply.
 Portable preserves the host assign and does not mount a share.
 
 The DEBUG launcher reports the detector result, return code, selected

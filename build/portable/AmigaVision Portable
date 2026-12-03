@@ -601,6 +601,12 @@ IF NOT "$portableVideoMode" EQ "auto"
     set portableVideoReason "invalid configuration"
     SKIP MiSTerDisable
   ENDIF
+  IF "$portablePlatform" EQ "uae"
+    SKIP MiSTerContradiction
+  ENDIF
+  IF "$portablePlatform" EQ "pocket"
+    SKIP MiSTerContradiction
+  ENDIF
 ELSE
   IF NOT "$portablePlatform" EQ "mister"
     SKIP MiSTerDisable
@@ -657,6 +663,11 @@ IF WARN
 ENDIF
 set portableVideoReason "host preference disables adjustment"
 
+SKIP MiSTerDisable
+
+LAB MiSTerContradiction
+echo "Warning: Manual MiSTer selection conflicts with the $portablePlatform detector result."
+set portableVideoReason "manual selection contradicts the detector"
 LAB MiSTerDisable
 IF EXISTS ENV:disable_vadjust
   set portableVideoReason "host preference disables adjustment"
