@@ -236,7 +236,9 @@ static int release_guard(void)
     if (GetVar("disable_vadjust", value, sizeof(value), GVF_GLOBAL_ONLY)
         != sizeof(marker) - 1 || strcmp(value, marker))
         return SUPPORTED;
-    return DeleteVar("disable_vadjust", GVF_GLOBAL_ONLY) ? SUPPORTED : UNKNOWN;
+    /* V47 DeleteVar can leave an empty external-link entry in ENV:.
+     * Stock title wrappers test existence, so remove the owned file. */
+    return DeleteFile("ENV:disable_vadjust") ? SUPPORTED : UNKNOWN;
 }
 
 int main(int argc, char **argv)
