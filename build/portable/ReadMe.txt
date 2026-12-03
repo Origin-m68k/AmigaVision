@@ -33,7 +33,17 @@ Bundled WHDLoad uses matching stock preferences when no host preferences
 exist (SavePath=WHDSaves:). Existing host preferences are left unchanged;
 check their SavePath setting, including when using a host WHDLoad.
 Saves may still reside on the content volume or in title drawers.
-An external save destination is recommended. See the User Guide.
+Full Favourites support requires a writable long-name destination.
+Portable checks it during launch and warns if it is unsuitable or
+unverified. It keeps your selected destination and volume settings.
+See the User Guide for destination choices and deliberate PFS3 maintenance.
+
+Display integration
+-------------------
+Portable enables automatic per-game adjustment only for a detected
+MiSTer with a configured, usable share and no host disable preference.
+See the User Guide for explicit settings. For Copperline and Amiberry,
+use the emulator's own scaling controls.
 
 Help and recovery
 -----------------

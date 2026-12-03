@@ -41,15 +41,20 @@ def native_path(root, relative):
     return root if root.is_file() else None
 
 
-def runtime_files(workspace):
+def runtime_files(workspace, *, include_kickstart_roms=True):
     with (BUILD / 'portable-runtime.tsv').open(newline='') as manifest:
         for row in csv.DictReader(manifest, delimiter='\t'):
             spec = row['source']
             destination = row['destination']
+            if (not include_kickstart_roms and destination.startswith('Runtime/Devs/Kickstarts/')
+                    and not destination.endswith('.RTB')):
+                continue
             source = None
             version = None
             if spec.startswith('portable/'):
                 source = BUILD / spec
+            elif spec.startswith('repo/'):
+                source = REPO / spec.removeprefix('repo/')
             else:
                 for candidate in spec.removeprefix('DH0/').split('|'):
                     source = native_path(workspace / 'DH0', candidate)

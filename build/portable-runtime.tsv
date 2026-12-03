@@ -8,8 +8,12 @@ portable/AmigaVision Portable.info	AmigaVision Portable.info	----rwed
 portable/ReadMe.txt	ReadMe.txt	----rwed
 DH0/S/avs-cd	Runtime/C/avs-cd	-s--rwed
 DH0/S/avs-notify	Runtime/C/avs-notify	-s--rwed
+DH0/C/avs-probe	Runtime/C/avs-probe	----rwed
+DH0/C/avs-uname	Runtime/C/avs-uname	----rwed
 DH0/C/avs-vadjust	Runtime/C/avs-vadjust	----rwed
 DH0/C/killaga	Runtime/C/killaga	----rwed
+DH0/C/setfnsize	Runtime/C/setfnsize	----rwed
+repo/data/pfs3/LICENSE	Runtime/C/setfnsize-license.txt	----rwed
 DH0/C/pickfile	Runtime/C/pickfile	----rwed
 DH0/C/setntsc	Runtime/C/setntsc	----rwed
 DH0/C/setpal	Runtime/C/setpal	----rwed

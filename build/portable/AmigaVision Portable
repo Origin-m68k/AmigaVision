@@ -86,6 +86,7 @@ IF WARN
 ENDIF
 set portableResult 20
 set portableCleanup 0
+set portableGuard 0
 
 ; Detailed diagnostics are local to this dedicated Shell. Start logging
 ; only after acquiring the lock; never truncate an earlier RAM log.
@@ -220,12 +221,8 @@ IF WARN
   echo "Could not open the save destination."
   SKIP SaveFailure
 ENDIF
-IF "{DEBUG}" EQ "DEBUG"
-  IF "$portableSaves" EQ "0"
-    ; CD resolves the drawer the launcher could open, including on a multi-assign.
-    set portableHostSaveDir "`cd`"
-  ENDIF
-ENDIF
+; CD resolves the drawer the launcher could open, including on a multi-assign.
+set portableHostSaveDir "`cd`"
 cd "$portableRoot"
 IF WARN
   echo "Could not return to the installation drawer."
@@ -233,15 +230,33 @@ IF WARN
   SKIP SaveFailure
 ENDIF
 
-IF "{DEBUG}" EQ "DEBUG"
-  IF "$portableSaves" EQ "1"
-    avs-debug "  WHDSaves: $portableSaveDir (temporary assign)"
-  ELSE
-    avs-debug "  WHDSaves: Using host assign"
-    IF NOT "$portableHostSaveDir" EQ ""
-      avs-debug "  WHDSaves destination: $portableHostSaveDir"
-    ENDIF
-  ENDIF
+IF "$portableSaves" EQ "1"
+  avs-debug "  WHDSaves: $portableSaveDir (temporary assign)"
+ELSE
+  avs-debug "  WHDSaves: Using host assign"
+ENDIF
+avs-debug "  WHDSaves destination: $portableHostSaveDir"
+
+set portableSaveCheck 20
+IF EXISTS Data:Runtime/C/avs-probe
+  Data:Runtime/C/avs-probe favourites
+  set portableSaveCheck $RC
+ENDIF
+set portableSaveStatus unverified
+IF "$portableSaveCheck" EQ "0"
+  set portableSaveStatus supported
+ENDIF
+IF "$portableSaveCheck" EQ "5"
+  set portableSaveStatus restricted
+ENDIF
+IF "$portableSaveCheck" EQ "10"
+  set portableSaveStatus unwritable
+ENDIF
+avs-debug "  Favourite filename capability: $portableSaveStatus (RC $portableSaveCheck)"
+IF NOT "$portableSaveCheck" EQ "0"
+  echo "Warning: Long Favourite filenames are $portableSaveStatus at $portableHostSaveDir."
+  echo "Full Favourites support needs a verified writable long-name destination."
+  echo "See AV-Portable.guide for storage and PFS3 choices."
 ENDIF
 
 avs-debug ""
@@ -538,63 +553,126 @@ ENDIF
 ; ----------------------------------------------------------------------
 ; Optional MiSTer integration
 ; ----------------------------------------------------------------------
-; Use only a destination provided by the host. This checks filesystem
-; availability, not hardware identity. Stock title wrappers consult
-; the volatile disable flag before calling the scaling helper.
-; Do not clear an existing flag when the shared destination appears.
-; Leave the volatile flag on exit: stock Options may have changed it.
 avs-debug "MiSTer"
-assign >NIL: exists MiSTer:
-set portableMiSTerRC $RC
-IF "$portableMiSTerRC" EQ "0"
-  IF EXISTS MiSTer:
-    SKIP MiSTerShared
+set portablePlatform unknown
+set portableDetector missing
+set portableDetectorRC unavailable
+IF EXISTS Data:Runtime/C/avs-uname
+  Data:Runtime/C/avs-uname >"$portableLock/uname"
+  set portableDetectorRC $RC
+  set portableDetector "`Data:Runtime/C/avs-probe platform $portableLock/uname`"
+  IF "$portableDetector" EQ "amiga"
+    IF "$portableDetectorRC" EQ "1"
+      set portablePlatform amiga
+    ENDIF
   ENDIF
-  echo "Warning: MiSTer: is inaccessible; video adjustment disabled."
-  avs-debug "  Shared destination: Inaccessible"
-ELSE
-  IF "$portableMiSTerRC" EQ "5"
-    avs-debug "  Shared destination: Not configured"
-  ELSE
-    echo "Warning: Could not check MiSTer:; video adjustment disabled."
-    avs-debug "  Shared destination: Status unknown"
+  IF "$portableDetector" EQ "uae"
+    IF "$portableDetectorRC" EQ "2"
+      set portablePlatform uae
+    ENDIF
+  ENDIF
+  IF "$portableDetector" EQ "mister"
+    IF "$portableDetectorRC" EQ "3"
+      set portablePlatform mister
+    ENDIF
+  ENDIF
+  IF "$portableDetector" EQ "pocket"
+    IF "$portableDetectorRC" EQ "4"
+      set portablePlatform pocket
+    ENDIF
   ENDIF
 ENDIF
-IF NOT EXISTS ENV:disable_vadjust
-  setenv disable_vadjust 1
-  IF WARN
-    echo "Could not disable video adjustment without MiSTer:."
-    SKIP ReleaseRuntime
-  ENDIF
-ENDIF
-avs-debug "  MiSTer video adjustment: Disabled"
-SKIP MiSTerDone
+avs-debug "  Detection: $portablePlatform (output $portableDetector, RC $portableDetectorRC)"
 
-LAB MiSTerShared
-avs-debug "  MiSTer shared destination: Available"
-avs-debug "  MiSTer title notification: Calling stock reset helper"
-avs-notify
+set portableVideoMode auto
+IF EXISTS ENV:AVSPortableVAdjust
+  set portableVideoMode "`Data:Runtime/C/avs-probe setting`"
+ENDIF
+avs-debug "  Configuration: $portableVideoMode"
+set portableVideoReason "automatic mode requires a verified MiSTer result"
+set portableShare "not checked"
+IF "$portableVideoMode" EQ "disabled"
+  set portableVideoReason "explicitly disabled"
+  SKIP MiSTerDisable
+ENDIF
+IF NOT "$portableVideoMode" EQ "auto"
+  IF NOT "$portableVideoMode" EQ "mister"
+    echo "Warning: Invalid AVSPortableVAdjust. Use auto, disabled or mister."
+    set portableVideoReason "invalid configuration"
+    SKIP MiSTerDisable
+  ENDIF
+ELSE
+  IF NOT "$portablePlatform" EQ "mister"
+    SKIP MiSTerDisable
+  ENDIF
+ENDIF
+
+; The setting is an assertion about the host's integration share. Check
+; access and writability separately. Never create or replace the mapping.
+set portableShare unavailable
+assign >NIL: exists MiSTer:
+IF "$RC" EQ "0"
+  Data:Runtime/C/avs-probe share
+  IF "$RC" EQ "0"
+    set portableShare usable
+  ENDIF
+ENDIF
+IF NOT "$portableShare" EQ "usable"
+  echo "Warning: A usable MiSTer: share is required for per-game adjustment."
+  set portableVideoReason "share absent, inaccessible or unwritable"
+  SKIP MiSTerDisable
+ENDIF
+
+; Retain stock notifications and the core's disabled-table behaviour for
+; an eligible share. An existing host flag always wins over the selection.
+Execute Data:Runtime/C/avs-notify
 IF WARN
   echo "Warning: MiSTer title notification reset reported a failure."
 ENDIF
 IF EXISTS ENV:disable_vadjust
-  ; Keep the shared table present so the core continues to reload it.
-  copy Data:Runtime/Prefs/Presets/AmigaVision/vadjust-disabled.dat MiSTer:Amiga_vadjust.dat
-  set portableVideoRC $RC
-  IF VAL "$portableVideoRC" GE 5
-    echo "Warning: MiSTer disabled video table could not be copied."
-    avs-debug "  Disabled table copy failed: RC $portableVideoRC"
-  ELSE
-    avs-debug "  Disabled table copied"
-  ENDIF
-ELSE
-  avs-vadjust
-  set portableVideoRC $RC
-  IF VAL "$portableVideoRC" GE 5
-    echo "Warning: MiSTer video adjustment initialisation reported a failure."
-  ENDIF
-  avs-debug "  Video adjustment helper: RC $portableVideoRC"
+  SKIP MiSTerHostDisabled
 ENDIF
+IF EXISTS ENVARC:disable_vadjust
+  SKIP MiSTerHostDisabled
+ENDIF
+Data:Runtime/C/avs-vadjust
+set portableVideoRC $RC
+avs-debug "  Video adjustment helper: RC $portableVideoRC"
+IF "$portableVideoRC" EQ "0"
+  avs-debug "  MiSTer share: $portableShare"
+  avs-debug "  MiSTer video adjustment: Enabled ($portableVideoMode)"
+  SKIP MiSTerDone
+ENDIF
+echo "Warning: MiSTer video adjustment initialisation reported a failure."
+set portableVideoReason "adjustment helper failed"
+SKIP MiSTerDisable
+
+LAB MiSTerHostDisabled
+IF "$portableVideoMode" EQ "mister"
+  echo "Warning: Host disable_vadjust overrides the manual MiSTer selection."
+ENDIF
+copy Data:Runtime/Prefs/Presets/AmigaVision/vadjust-disabled.dat MiSTer:Amiga_vadjust.dat
+IF WARN
+  echo "Warning: MiSTer disabled video table could not be copied."
+ENDIF
+set portableVideoReason "host preference disables adjustment"
+
+LAB MiSTerDisable
+IF EXISTS ENV:disable_vadjust
+  set portableVideoReason "host preference disables adjustment"
+ELSE
+  IF EXISTS ENVARC:disable_vadjust
+    set portableVideoReason "host preference disables adjustment"
+  ENDIF
+  setenv disable_vadjust Portable-session
+  IF WARN
+    echo "Could not disable MiSTer video adjustment for this session."
+    SKIP ReleaseRuntime
+  ENDIF
+  set portableGuard 1
+ENDIF
+avs-debug "  MiSTer share: $portableShare"
+avs-debug "  MiSTer video adjustment: Disabled ($portableVideoReason)"
 LAB MiSTerDone
 
 ; ----------------------------------------------------------------------
@@ -675,6 +753,13 @@ IF "{DEBUG}" EQ "DEBUG"
 ENDIF
 IF "$portableDebugLog" EQ "1"
   avs-debug "Cleanup"
+ENDIF
+IF "$portableGuard" EQ "1"
+  Data:Runtime/C/avs-probe unguard
+  IF WARN
+    set portableCleanup 10
+    echo "  Session video adjustment flag: Release failed"
+  ENDIF
 ENDIF
 IF "$portablePrefs" EQ "1"
   assign S: Data:Runtime/S REMOVE
@@ -763,6 +848,13 @@ ELSE
   avs-debug "  Temporary Data assign: Removed"
 ENDIF
 LAB Unlock
+IF EXISTS "$portableLock/uname"
+  delete "$portableLock/uname" QUIET
+  IF WARN
+    set portableCleanup 10
+    echo "  Session detector output: Release failed"
+  ENDIF
+ENDIF
 ; Finish the log while still holding the lock. The lock removal itself
 ; is reported on the console; no log writes are made after release.
 IF "{DEBUG}" EQ "DEBUG"
