@@ -272,9 +272,10 @@ host WHDCOMMON: mappings, including ordered multi-assigns, take precedence
 and remain untouched. If you manage that assign yourself, you can
 explicitly include the bundled drawer when required.
 
-Your DEVS:Kickstarts files remain untouched. WHDLoad checks the ROMs and
-RTB files required by each title. If provisioning fails, the launcher
-warns and continues. Titles requiring unavailable ROMs may fail.
+The overlay includes the support .RTB files. Supply your own licensed
+Kickstart ROMs in the host's DEVS:Kickstarts or configured WHDCOMMON:
+drawer, or place them beside the .RTB files in Runtime/Devs/Kickstarts.
+WHDLoad checks the ROMs and .RTB files required by each title.
 
 @{B}Libraries, fonts and helper commands@{UB}
 

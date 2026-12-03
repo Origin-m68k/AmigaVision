@@ -164,8 +164,18 @@ static int probe(int share)
      * names and entries enumerated in the drawer we just created. */
     for (i = 0; i < NAME_COUNT; ++i)
         DeleteFile((STRPTR)names[i]);
-    for (i = 0; i < count; ++i)
-        DeleteFile((STRPTR)stored[i]);
+    for (i = 0; i < count; ++i) {
+        /* Scope deletion to the known names and their truncated forms. */
+        unsigned item;
+        size_t length = strlen(stored[i]);
+
+        for (item = 1; item < NAME_COUNT; ++item) {
+            if (length >= 30 && !strncmp(stored[i], names[item], length)) {
+                DeleteFile((STRPTR)stored[i]);
+                break;
+            }
+        }
+    }
     CurrentDir(base);
     UnLock(drawer);
     if (!DeleteFile((STRPTR)name)) {
