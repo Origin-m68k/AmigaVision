@@ -235,6 +235,19 @@
 )
 (set provider "Files/Presets/vadjust-disabled.dat" drawer "SYS:Prefs/Presets/AmigaVision")
 (InstallMissing)
+; Stock Music Options write inside AVS in both ENV and ENVARC.
+; Workbench loads the archived drawer into ENV at the next boot.
+(if (not (exists "ENVARC:AVS"))
+  (makedir "ENVARC:AVS" (help @makedir-help))
+)
+(if (and (exists "Files/Defaults/mod_play_disabled")
+         (not (exists "ENV:AVS/mod_play_disabled"))
+         (not (exists "ENVARC:AVS/mod_play_disabled")))
+  (
+    (set provider "Files/Defaults/mod_play_disabled" drawer "ENVARC:AVS")
+    (InstallMissing)
+  )
+)
 (if (and (not (exists "ENV:AVSVMode")) (not (exists "ENVARC:AVSVMode")))
   (
     (set provider "Files/Defaults/AVSVMode" drawer "ENVARC:")

@@ -35,7 +35,7 @@ ROMs are runtime prerequisites supplied separately.
 | Verified standalone WHDLoad and edition prefs | C: and S: | Keep existing effective providers and preferences. The resolver supports a matched standalone C/WHDLoad.ori behind the existing upstream AGA wrapper. |
 | Matching RTBs | DEVS:Kickstarts | Add missing RTBs. The host supplies title-required ROMs. |
 | Stock vadjust-disabled.dat | SYS:Prefs/Presets/AmigaVision | Stock Options uses this absolute path. |
-| Absent defaults | ENVARC: | Stock AVSVMode and initial MiSTer overscale disable guard. Existing profile, music and QuitKey settings are preserved. |
+| Absent defaults | ENVARC: | Stock AVSVMode, the AVS settings drawer, the stock ECS music default and the initial MiSTer overscale disable guard. Existing profile, music and QuitKey settings are preserved. |
 | Host NTSC monitor | DEVS:Monitors | On request, copy from this host's Storage and activate at reboot. |
 | Startup scripts, documentation and project icon | SYS:AmigaVision | Own just this configuration and its named User-Startup block. IconX starts AVS:AVS from the stock Shell context. |
 

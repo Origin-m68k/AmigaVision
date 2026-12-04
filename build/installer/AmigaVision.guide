@@ -38,7 +38,9 @@ affect your other WHDLoad games. Back up that file and existing saves.
 @node VIDEO "Display and launcher options"
 Enable the host's own NTSC monitor and reboot. If no AVSVMode setting
 exists, setup installs the stock NTSC return default. High and Medium,
-music options and volume preferences follow the stock launcher.
+music options and volume preferences follow the stock launcher. On a
+new ECS setup the stock default disables launcher music when no music
+preference exists. You can enable it in Options.
 
 The new conventional setup disables MiSTer video adjustment through
 the stock preference. The stock Options menu can change that setting.

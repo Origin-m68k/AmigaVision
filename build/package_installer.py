@@ -109,6 +109,9 @@ def stage_members(stock, root, args):
     add(INSTALLER / "clear", "Files/C/clear", SCRIPT_MASK)
     add(REPO / "configs/Layers/Base/DH0/Prefs/Env-Archive/AVSVMode", "Files/Defaults/AVSVMode")
     add(INSTALLER / "disable_vadjust", "Files/Defaults/disable_vadjust")
+    if args.edition == "ECS":
+        ecs_preferences = REPO / "configs/Layers/ECS/DH0/Prefs/Env-Archive/AVS"
+        add(ecs_preferences / "mod_play_disabled", "Files/Defaults/mod_play_disabled")
     artwork = BUILD / "portable/AmigaVision Portable.info"
     add(artwork, "Install AmigaVision.info",
         data=project_icon("C:Installer", ("APPNAME=AmigaVision", "MINUSER=AVERAGE", "DEFUSER=AVERAGE")))
