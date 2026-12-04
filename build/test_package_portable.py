@@ -49,7 +49,7 @@ class PortableBuildTests(unittest.TestCase):
             content = workspace / 'DH1'
             content.mkdir()
             with self.assertRaisesRegex(ValueError, 'Missing stock launcher profile'):
-                with assemble(workspace, content):
+                with assemble(workspace, content, workspace / 'members'):
                     self.fail('Missing profile accepted')
             with self.assertRaisesRegex(ValueError, 'Missing required provider'):
                 list(runtime_files(workspace))
@@ -65,6 +65,41 @@ class PortableBuildTests(unittest.TestCase):
             with self.assertRaisesRegex(FileExistsError, 'Output already exists'):
                 build(args)
             self.assertEqual(image.read_bytes(), b'previous image')
+
+    def test_archive_collision_refused_before_assembly(self):
+        with TemporaryDirectory() as root:
+            output = Path(root)
+            rom = output / 'test.rom'
+            rom.write_bytes(b'fixture')
+            overlay = output / 'AmigaVision-Portable-AGA-test.lha'
+            overlay.write_bytes(b'previous archive')
+            args = SimpleNamespace(kickstart=rom, output=output, variant='AGA', version='test', xz=False)
+            with self.assertRaisesRegex(FileExistsError, 'Output already exists'):
+                build(args)
+            self.assertEqual(overlay.read_bytes(), b'previous archive')
+
+    def test_overlay_shares_resolved_metadata_and_excludes_raw_rom(self):
+        with TemporaryDirectory() as root:
+            workspace = Path(root)
+            content, overlay = workspace / 'DH1', workspace / 'members'
+            for profile in ('AVS', 'AVS-MedRes'):
+                (content / profile).mkdir(parents=True)
+                (content / profile / 'AVSMenu').touch()
+            provider = workspace / 'provider'
+            provider.write_bytes(b'fixture')
+            rom = 'Runtime/Devs/Kickstarts/example'
+            attributes = '----rwed 2020-02-02 22:22:22.00 Source comment'
+            files = [(provider, name, attributes, None) for name in (rom, rom + '.RTB')]
+            with patch('package_portable.runtime_files', return_value=iter(files)) as resolve:
+                with assemble(workspace, content, overlay) as records:
+                    self.assertEqual([entry['path'] for entry in records], [rom, rom + '.RTB'])
+                    self.assertEqual(records[1]['comment'], 'Source comment')
+                    self.assertTrue((content / rom).is_file())
+                    self.assertFalse((overlay / rom).exists())
+                    self.assertEqual((overlay / (rom + '.RTB')).read_bytes(), provider.read_bytes())
+                    self.assertEqual((overlay / (rom + '.RTB.uaem')).read_text(), attributes)
+                resolve.assert_called_once_with(workspace)
+            self.assertFalse((content / 'Runtime').exists())
 
     def test_independent_copy_fallback_keeps_source_and_amiga_metadata(self):
         with TemporaryDirectory() as root:

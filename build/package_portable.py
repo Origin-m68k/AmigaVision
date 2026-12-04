@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Package a fully prepared stock DH1 tree as a Portable content disk."""
+"""Package stock DH1 content and its matching Portable runtime overlay."""
 import argparse
 import csv
 from contextlib import contextmanager, ExitStack
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -16,7 +17,7 @@ import avs_util  # Load before avs_fs, which shares its utility module.
 from artifact_checksums import write_checksums
 from av_base_tree import ignored_name
 from avs_fs import build_pfs, calculate_pfs_partitions
-from avs_image_update import amiga_component, digest, image_lock, make_script
+from avs_image_update import amiga_component, digest, image_lock, make_script, metadata as amiga_metadata
 from package_distros import compress_xz, timed_stage
 
 BUILD = Path(__file__).resolve().parent
@@ -41,13 +42,17 @@ def native_path(root, relative):
     return root if root.is_file() else None
 
 
+def is_overlay_member(destination):
+    return (not destination.startswith('Runtime/Devs/Kickstarts/')
+            or destination.endswith('.RTB'))
+
+
 def runtime_files(workspace, *, include_kickstart_roms=True):
     with (BUILD / 'portable-runtime.tsv').open(newline='') as manifest:
         for row in csv.DictReader(manifest, delimiter='\t'):
             spec = row['source']
             destination = row['destination']
-            if (not include_kickstart_roms and destination.startswith('Runtime/Devs/Kickstarts/')
-                    and not destination.endswith('.RTB')):
+            if not include_kickstart_roms and not is_overlay_member(destination):
                 continue
             source = None
             version = None
@@ -94,7 +99,7 @@ def validate_names(content):
 
 
 @contextmanager
-def assemble(workspace, content):
+def assemble(workspace, content, archive_members):
     for name in PROFILES:
         if not (content / name / 'AVSMenu').is_file():
             raise ValueError(f'Missing stock launcher profile: {name}')
@@ -107,21 +112,28 @@ def assemble(workspace, content):
     # Move only the small overlay into the prepared tree for sizing and copying.
     # Restore it to scratch afterwards so the stock stage can be reused.
     with TemporaryDirectory(prefix='.portable-runtime-', dir=workspace) as temp:
-        overlay = Path(temp)
+        image_members = Path(temp)
         resolved = []
         for source, name, metadata, version in files:
-            destination = overlay / name
+            destination = image_members / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, destination)
-            destination.with_name(destination.name + '.uaem').write_text(metadata, encoding='utf-8')
+            sidecar = destination.with_name(destination.name + '.uaem')
+            sidecar.write_text(metadata, encoding='utf-8')
+            protection, comment = amiga_metadata(destination)
+            if is_overlay_member(name):
+                member = archive_members / name
+                member.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(destination, member)
+                shutil.copy2(sidecar, member.with_name(member.name + '.uaem'))
             resolved.append({
                 'path': name, 'source': str(source), 'sha256': digest(source),
-                'bytes': source.stat().st_size, 'protection': metadata.split()[0],
+                'bytes': source.stat().st_size, 'protection': protection.lower(), 'comment': comment,
                 **({'version': version} if version else {}),
             })
         moved = []
         try:
-            for root in list(overlay.iterdir()):
+            for root in list(image_members.iterdir()):
                 root.rename(content / root.name)
                 moved.append(root)
             yield resolved
@@ -130,7 +142,21 @@ def assemble(workspace, content):
                 (content / root.name).rename(root)
 
 
-def clone(workspace, image, device, volume, emulator, kickstart):
+@contextmanager
+def native_job_lease():
+    directory = os.environ.get('AV_HARNESS_LOCK_DIR')
+    if not directory:
+        yield
+        return
+    lock = os.open(directory, os.O_RDONLY)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(lock)
+
+
+def clone(workspace, image, device, volume, emulator, kickstart, *, archive_members=None):
     cloner = REPO / 'data/cloner'
     shutil.copyfile(cloner / 'boot.adf', workspace / 'boot.adf')
     config = (cloner / 'template.uae').read_text()
@@ -142,10 +168,24 @@ def clone(workspace, image, device, volume, emulator, kickstart):
     if not wait_command:
         raise ValueError('Staged DH0:C/Wait is required to flush PFS writes')
     shutil.copyfile(wait_command, workspace / 'image-update-wait')
+    archive_commands = []
+    if archive_members is not None:
+        lha = native_path(workspace / 'DH0', 'C/lha')
+        if lha is None:
+            raise ValueError('Staged DH0:C/lha is required to create the Portable overlay')
+        lha_command = archive_members.parent / 'lha'
+        shutil.copyfile(lha, lha_command)
+        native_lha = 'tmp:' + lha_command.relative_to(workspace).as_posix()
+        native_members = 'tmp:' + archive_members.relative_to(workspace).as_posix()
+        native_archive = native_lha.rsplit('/', 1)[0] + '/overlay.lha'
+        archive_commands = [
+            f'{native_lha} -a -z -H2 -r a {native_archive} {native_members}/',
+            f'{native_lha} t {native_archive}',
+        ]
     token = uuid4().hex
     script = make_script([(device, 0)], [], [device], True, token,
                          volume_names={device: volume}, source_volumes={device: 'DH1'},
-                         filename_size=FILENAME_SIZE)
+                         filename_size=FILENAME_SIZE, before_flush=archive_commands)
     (workspace / 'clone').write_text(script, encoding='latin-1')
     (workspace / 'clone.uaem').write_text('-s--rwed 2020-02-02 22:22:22.00')
     status = workspace / 'image-update.status'
@@ -153,7 +193,7 @@ def clone(workspace, image, device, volume, emulator, kickstart):
     log = workspace / 'amiberry-portable.log'
     (workspace / 'target.hdf').symlink_to(image)
     try:
-        with log.open('w') as output:
+        with native_job_lease(), log.open('w') as output:
             result = subprocess.run([emulator, '-f', str(workspace / 'cfg.uae')],
                                     stdout=output, stderr=subprocess.STDOUT)
         if result.returncode or not status.is_file() or status.read_text().strip() != 'OK ' + token:
@@ -180,9 +220,11 @@ def verify_rdb(image, device, cylinders):
 
 
 def artifact_names(name, compress):
-    images = [name, name + '.xz'] if compress else [name]
-    return [name + '.build.json', *(image + suffix for image in images
-            for suffix in ('.sha256.txt', '.md5.txt')), *images]
+    artifacts = [name, Path(name).with_suffix('.lha').name]
+    if compress:
+        artifacts.append(name + '.xz')
+    return [name + '.build.json', *(artifact + suffix for artifact in artifacts
+            for suffix in ('.sha256.txt', '.md5.txt')), *artifacts]
 
 
 def publish(candidate, output, names):
@@ -226,9 +268,13 @@ def package_image(args, name, device, volume):
     with TemporaryDirectory(prefix='.portable-', dir=args.output) as temp:
         candidate = Path(temp)
         image = candidate / name
+        archive = image.with_suffix('.lha')
         with ExitStack() as assembly:
+            overlay = Path(assembly.enter_context(
+                TemporaryDirectory(prefix='portable-overlay-', dir=args.workspace)))
+            members = overlay / 'members'
             with timed_stage('Portable runtime assembly and sizing'):
-                runtime = assembly.enter_context(assemble(args.workspace, content))
+                runtime = assembly.enter_context(assemble(args.workspace, content, members))
                 count = validate_names(content)
                 partitions = calculate_pfs_partitions(str(args.workspace), content_device=device)
             with timed_stage('Portable RDB creation'):
@@ -236,16 +282,21 @@ def package_image(args, name, device, volume):
             disk = image.stat()
             if disk.st_size - disk.st_blocks * 512 > shutil.disk_usage(candidate).free:
                 raise ValueError(f'Insufficient space for {disk.st_size:,}-byte image in {args.output}')
-            with timed_stage('Portable guest format and clone'):
-                clone(args.workspace, image, device, volume, args.amiberry, args.kickstart)
+            with timed_stage('Portable guest format, clone and overlay'):
+                clone(args.workspace, image, device, volume, args.amiberry, args.kickstart,
+                      archive_members=members)
+                shutil.copyfile(overlay / 'overlay.lha', archive)
+                lha_sha256 = digest(overlay / 'lha')
             with timed_stage('Portable RDB validation'):
                 rdb = verify_rdb(image, device, partitions[0][1])
         with timed_stage('Portable image checksums'):
             checksums = write_checksums(image)
+        overlay_checksums = write_checksums(archive)
+        compressed_checksums = None
         if args.xz:
             compressed = candidate / (name + '.xz')
             compress_xz(image, compressed, 'xz', preset=args.xz_preset)
-            write_checksums(compressed)
+            compressed_checksums = write_checksums(compressed)
         provenance = {
             'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=REPO, text=True).strip(),
             'variant': args.variant, 'version': args.version, 'workspace': str(args.workspace),
@@ -263,11 +314,20 @@ def package_image(args, name, device, volume):
             'catalogue_sha256': digest(REPO / 'data/db/titles.csv'),
             'filesystem_sha256': digest(REPO / 'data/pfs3/pfs3.bin'),
             'rdb': rdb, 'runtime': runtime, 'checksums': checksums,
+            'overlay': {
+                'file': archive.name, 'bytes': archive.stat().st_size,
+                'lha_sha256': lha_sha256, 'checksums': overlay_checksums,
+                'members': [entry['path'] for entry in runtime if is_overlay_member(entry['path'])],
+                'excluded_raw_rom_paths': [entry['path'] for entry in runtime
+                                           if not is_overlay_member(entry['path'])],
+            },
+            **({'xz_checksums': compressed_checksums} if compressed_checksums is not None else {}),
         }
         (candidate / (name + '.build.json')).write_text(json.dumps(provenance, indent=2) + '\n')
         with timed_stage('Portable output publication'):
             publish(candidate, args.output, names)
     print(args.output / name, flush=True)
+    print(args.output / Path(name).with_suffix('.lha').name, flush=True)
 
 
 def main():

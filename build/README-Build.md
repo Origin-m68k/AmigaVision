@@ -501,30 +501,45 @@ during a session. Cleanup preserves ordinary host replacements.
 Run `make portable-ecs` or `make portable-aga` separately. Set AVSCONTENT
 to the stock archive and Music library. Supply a populated native AV-Base
 via AVSBASE (or use the usual sibling checkout). It must include the stock
-commands, libraries and Kickstart/RTB providers used by Portable. The
+commands, libraries and Kickstart/RTB providers used by Portable, including
+the native LhA executable at C/lha. The
 selected stock layers supply the variant's WHDLoad.prefs. A PiStorm base
 with a wrapper can supply the original executable as C/WHDLoad.ori.
 The Amiberry executable (AMIBERRYBIN) and an authorised cloner ROM
-(KICKSTART_ROM) are used on the build host.
+(KICKSTART_ROM) are used on the build host. For example, after configuring
+the normal build inputs and Python environment, run:
+
+```sh
+make portable-ecs PORTABLE_OUT=/path/to/new/output
+make portable-aga PORTABLE_OUT=/path/to/new/output
+```
 
 The stock preparation pipeline produces both launcher profiles and full
 DH1 content in a fresh variant-specific workspace under PORTABLE_TEMP.
-The Portable packager adds the frozen launcher and the dependencies in
-`build/portable-runtime.tsv`. The build writes a single non-bootable,
+The Portable packager resolves the launcher and its dependencies from
+`build/portable-runtime.tsv` once for both outputs. The build writes a single non-bootable,
 automountable RDB/PDS3 HDF with `filenamesize=107`. The supplied PFS3
 handler can store 106 filename bytes at that setting. The packager rejects
 longer paths before copying to prevent truncation and collisions. Device
 names are AVPECS and AVPAGA. Volume names are AmigaVision ECS and
 AmigaVision AGA.
 
-PORTABLE_OUT defaults to AVSDEST/portable. The output is
+PORTABLE_OUT defaults to AVSDEST/portable and PORTABLE_TEMP defaults to
+PORTABLE_OUT/work. Each build produces
 AmigaVision-Portable-ECS-<DISTRO_DATE>.hdf or
-AmigaVision-Portable-AGA-<DISTRO_DATE>.hdf with SHA-256, MD5 and build
-provenance. PORTABLE_XZ=1 also emits an XZ-compressed artifact with its
+AmigaVision-Portable-AGA-<DISTRO_DATE>.hdf and a matching .lha. The
+native level-2 LhA retains Amiga protection and applicable comments.
+It contains only the shared launcher/runtime overlay, including RTBs.
+Raw Kickstart ROMs from the supplied providers are confined to the HDF.
+Both outputs have SHA-256 and MD5 sidecars. The HDF's .build.json
+records the resolved providers and membership for both outputs.
+PORTABLE_XZ=1 also emits an XZ-compressed HDF with its
 own checksums. Raw HDF is the default. Outputs are exclusive, so use a
 new version or output directory for another build. Portable targets are
 independent of the standard distros matrix. A per-image output lock prevents
-concurrent packaging to the same final name.
+concurrent packaging to the same final name. If AV_HARNESS_LOCK_DIR is
+set, the Amiberry job also takes an exclusive lease on that existing
+directory for coordination with local native tests.
 
 For development, point AVSCONTENT at an isolated archive subset. Check
 the missing-archive diagnostics, stock selection, both profiles, and
@@ -536,7 +551,9 @@ retain staging and guest clone diagnostics for development validation.
 Failed preparation is discarded. A packaging failure retains the prepared
 workspace shown in the output for diagnosis or direct retry with
 `pipenv run python build/package_portable.py --help`. Packaging removes
-incomplete image candidates and leaves prior artifacts in place.
+incomplete candidates and leaves prior artifacts in place. Provider
+errors name the missing DH0 or tracked source. Guest errors point to the
+Amiberry and last-command logs in the retained workspace.
 
 Mount the HDF alongside an independent AmigaOS installation in an
 emulator, or transfer the content tree using a metadata-preserving Amiga

@@ -103,7 +103,7 @@ help:
 		'Other useful targets:' \
 		'' \
 		'make portable-ecs / make portable-aga' \
-		'Build a Portable content HDF for an existing AmigaOS installation.' \
+		'Build a Portable content HDF and matching overlay LHA for an existing AmigaOS installation.' \
 		'' \
 		'make ecs-artwork' \
 		'Pre-render changed ECS thumbnails from the existing high-resolution IFF masters, without dithering.' \
