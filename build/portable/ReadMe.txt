@@ -32,16 +32,29 @@ Back up saves and favourites BEFORE replacing your content volume.
 Bundled WHDLoad uses matching stock preferences when no host preferences
 exist (SavePath=WHDSaves:). Existing host preferences are left unchanged;
 check their SavePath setting, including when using a host WHDLoad.
-Saves may still reside on the content volume or in title drawers.
-Full Favourites support requires a writable long-name destination.
-Portable checks it during launch and warns if it is unsuitable or
-unverified. It keeps your selected destination and volume settings.
-See the User Guide for destination choices and deliberate PFS3 maintenance.
+The effective SavePath, SaveDir and title-specific settings determine
+where WHDLoad writes. Back up any saves kept in the title drawers.
+
+Favourites use an existing WHDSaves: mapping, then Saves:WHDSaves,
+then the installation's WHDSaves drawer. Full support requires a
+writable filesystem with soft links and filenames of at least 37
+bytes (a 30-byte stem plus -QR.iff). The catalogue and titles have
+their own long-name requirements. Conventional FFS is unsuitable
+for full long-name Favourites support. Portable does not verify this
+capability at startup. See AV-Portable.guide for storage choices and
+deliberate PFS3 maintenance.
+
+Press Return to acknowledge the one-time notice. This records that
+you read it. Changing the destination leaves the acknowledgement in
+place. To show it again, delete portable_save_advice_checked from
+both ENV:AVS and ENVARC:AVS.
 
 Display integration
 -------------------
-Portable enables automatic per-game adjustment only for a detected
-MiSTer with a configured, usable share and no host disable preference.
+Automatic per-game adjustment requires a MiSTer detector result,
+a configured MiSTer: mapping and no host disable preference. Supply
+a mounted, accessible and writable share connected to the actual
+MiSTer core.
 See the User Guide for explicit settings. For Copperline and Amiberry,
 use the emulator's own scaling controls.
 

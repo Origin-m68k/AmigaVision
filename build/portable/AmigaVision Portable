@@ -237,28 +237,6 @@ ELSE
 ENDIF
 avs-debug "  WHDSaves destination: $portableHostSaveDir"
 
-set portableSaveCheck 20
-IF EXISTS Data:Runtime/C/avs-probe
-  Data:Runtime/C/avs-probe favourites
-  set portableSaveCheck $RC
-ENDIF
-set portableSaveStatus unverified
-IF "$portableSaveCheck" EQ "0"
-  set portableSaveStatus supported
-ENDIF
-IF "$portableSaveCheck" EQ "5"
-  set portableSaveStatus restricted
-ENDIF
-IF "$portableSaveCheck" EQ "10"
-  set portableSaveStatus unwritable
-ENDIF
-avs-debug "  Favourite filename capability: $portableSaveStatus (RC $portableSaveCheck)"
-IF NOT "$portableSaveCheck" EQ "0"
-  echo "Warning: Long Favourite filenames are $portableSaveStatus at $portableHostSaveDir."
-  echo "Full Favourites support needs a verified writable long-name destination."
-  echo "See AV-Portable.guide for storage and PFS3 choices."
-ENDIF
-
 avs-debug ""
 
 ; ----------------------------------------------------------------------
@@ -555,41 +533,32 @@ ENDIF
 ; ----------------------------------------------------------------------
 avs-debug "MiSTer"
 set portablePlatform unknown
-set portableDetector missing
 set portableDetectorRC unavailable
 IF EXISTS Data:Runtime/C/avs-uname
-  Data:Runtime/C/avs-uname >"$portableLock/uname"
+  ; Nonzero statuses are the release detector's platform identifiers.
+  Data:Runtime/C/avs-uname >NIL:
   set portableDetectorRC $RC
-  set portableDetector "`Data:Runtime/C/avs-probe platform $portableLock/uname`"
-  IF "$portableDetector" EQ "amiga"
-    IF "$portableDetectorRC" EQ "1"
-      set portablePlatform amiga
-    ENDIF
+  IF "$portableDetectorRC" EQ "1"
+    set portablePlatform amiga
   ENDIF
-  IF "$portableDetector" EQ "uae"
-    IF "$portableDetectorRC" EQ "2"
-      set portablePlatform uae
-    ENDIF
+  IF "$portableDetectorRC" EQ "2"
+    set portablePlatform uae
   ENDIF
-  IF "$portableDetector" EQ "mister"
-    IF "$portableDetectorRC" EQ "3"
-      set portablePlatform mister
-    ENDIF
+  IF "$portableDetectorRC" EQ "3"
+    set portablePlatform mister
   ENDIF
-  IF "$portableDetector" EQ "pocket"
-    IF "$portableDetectorRC" EQ "4"
-      set portablePlatform pocket
-    ENDIF
+  IF "$portableDetectorRC" EQ "4"
+    set portablePlatform pocket
   ENDIF
 ENDIF
-avs-debug "  Detection: $portablePlatform (output $portableDetector, RC $portableDetectorRC)"
+avs-debug "  Detection: $portablePlatform (RC $portableDetectorRC)"
 
 set portableVideoMode auto
 IF EXISTS ENV:AVSPortableVAdjust
-  set portableVideoMode "`Data:Runtime/C/avs-probe setting`"
+  set portableVideoMode "$AVSPortableVAdjust"
 ENDIF
 avs-debug "  Configuration: $portableVideoMode"
-set portableVideoReason "automatic mode requires a verified MiSTer result"
+set portableVideoReason "automatic mode requires a MiSTer result"
 set portableShare "not checked"
 IF "$portableVideoMode" EQ "disabled"
   set portableVideoReason "explicitly disabled"
@@ -613,27 +582,23 @@ ELSE
   ENDIF
 ENDIF
 
-; The setting is an assertion about the host's integration share. Check
-; access and writability separately. Never create or replace the mapping.
-set portableShare unavailable
+; The host supplies the mapping and is responsible for the share.
 assign >NIL: exists MiSTer:
-IF "$RC" EQ "0"
-  Data:Runtime/C/avs-probe share
-  IF "$RC" EQ "0"
-    set portableShare usable
-  ENDIF
-ENDIF
-IF NOT "$portableShare" EQ "usable"
-  echo "Warning: A usable MiSTer: share is required for per-game adjustment."
-  set portableVideoReason "share absent, inaccessible or unwritable"
+IF NOT "$RC" EQ "0"
+  echo "Warning: A configured MiSTer: mapping is required for per-game adjustment."
+  set portableShare "not configured"
+  set portableVideoReason "MiSTer mapping unavailable"
   SKIP MiSTerDisable
 ENDIF
+set portableShare configured
 
 ; Retain stock notifications and the core's disabled-table behaviour for
 ; an eligible share. An existing host flag always wins over the selection.
 Execute Data:Runtime/C/avs-notify
 IF WARN
   echo "Warning: MiSTer title notification reset reported a failure."
+  set portableVideoReason "title notification failed"
+  SKIP MiSTerDisable
 ENDIF
 IF EXISTS ENV:disable_vadjust
   SKIP MiSTerHostDisabled
@@ -687,7 +652,7 @@ avs-debug "  MiSTer video adjustment: Disabled ($portableVideoReason)"
 LAB MiSTerDone
 
 ; ----------------------------------------------------------------------
-; WHDLoad save configuration reminder
+; Saves and Favourites reminder
 ; ----------------------------------------------------------------------
 ; One-time backup advice. Host preferences are never edited or parsed.
 ; The host restores the archived acknowledgement at boot.
@@ -710,8 +675,10 @@ IF NOT EXISTS ENV:AVS/portable_save_advice_checked
   ENDIF
   echo ""
   echo "Saves may still reside on the content volume."
-  echo "An external save destination is recommended."
-  echo "See ReadMe.txt and the User Guide (Saves and preferences)."
+  echo "Full Favourites support needs writable storage that preserves"
+  echo "long filenames. Conventional FFS is unsuitable for long names."
+  echo "Portable does not automatically verify filename support."
+  echo "See ReadMe.txt and AV-Portable.guide for storage requirements."
   echo ""
   ask "Press Return to continue..."
   IF "$RC" EQ "0"
@@ -766,10 +733,24 @@ IF "$portableDebugLog" EQ "1"
   avs-debug "Cleanup"
 ENDIF
 IF "$portableGuard" EQ "1"
-  Data:Runtime/C/avs-probe unguard
-  IF WARN
-    set portableCleanup 10
-    echo "  Session video adjustment flag: Release failed"
+  IF EXISTS ENV:disable_vadjust
+    ; Stock Options can remove or replace the volatile marker.
+    getenv >NIL: disable_vadjust
+    IF WARN
+      set portableCleanup 10
+      echo "  Could not read the session video flag. It was left in ENV:."
+    ELSE
+      IF "$disable_vadjust" EQ "Portable-session"
+        ; Delete removes the ENV object on V47 as well as older hosts.
+        delete >NIL: ENV:disable_vadjust QUIET
+        IF EXISTS ENV:disable_vadjust
+          set portableCleanup 10
+          echo "  Session video adjustment flag: Release failed"
+        ENDIF
+      ELSE
+        avs-debug "  Session video adjustment flag: Replacement retained"
+      ENDIF
+    ENDIF
   ENDIF
 ENDIF
 IF "$portablePrefs" EQ "1"
@@ -859,13 +840,6 @@ ELSE
   avs-debug "  Temporary Data assign: Removed"
 ENDIF
 LAB Unlock
-IF EXISTS "$portableLock/uname"
-  delete "$portableLock/uname" QUIET
-  IF WARN
-    set portableCleanup 10
-    echo "  Session detector output: Release failed"
-  ENDIF
-ENDIF
 ; Finish the log while still holding the lock. The lock removal itself
 ; is reported on the console; no log writes are made after release.
 IF "{DEBUG}" EQ "DEBUG"

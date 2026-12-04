@@ -489,6 +489,15 @@ Recheck the finished image after changing shared curated lists or artwork.
 
 ### Portable ECS and AGA
 
+Keep Portable runtime and Installer-specific logic in AmigaDOS or
+the stock Installer language. Reuse upstream utilities for their
+existing jobs. The runtime uses the matching release's avs-uname
+return status for platform identity and the host's existing MiSTer:
+mapping for eligible video setup. The storage notice documents the
+filename requirement. Startup leaves filesystem settings alone.
+The stock Options controls can still change the startup video flag
+during a session. Cleanup preserves ordinary host replacements.
+
 Run `make portable-ecs` or `make portable-aga` separately. Set AVSCONTENT
 to the stock archive and Music library. Supply a populated native AV-Base
 via AVSBASE (or use the usual sibling checkout). It must include the stock

@@ -139,25 +139,25 @@ the installation when Saves: is absent. The temporary assign is removed
 on orderly exit; the drawer and saved data remain. An unknown assign
 status prevents selecting a potentially incorrect save destination.
 
-Full Favourites support needs a writable filesystem that preserves long
-names and provides the required soft links. Portable tests names up to
-37 bytes, including numbered artwork. It uses a short temporary drawer
-inside Favorites if present, or its parent if Favorites does not yet
-exist. Creating and removing this drawer can update parent metadata.
+Full Favourites support requires a writable WHDSaves: destination
+that preserves filenames of at least 37 bytes and supports soft links.
+Current Favourite components include a 30-byte stem plus -QR.iff.
+The content volume must independently meet the catalogue and title
+filename requirements described in @{"Requirements" LINK REQUIREMENTS}.
 
-If startup warns that the destination is restricted, it did not keep the
-test files distinct or rejected a needed name. Unwritable means the probe
-could not write to the drawer. Unverified means the probe could not
-establish the result. Portable keeps the selected destination in all
-three cases. Choose a verified writable long-name destination for full
-Favourites support. Conventional FFS can truncate names to 30 bytes;
-larger partitions and a newer AmigaOS alone do not change this.
+Conventional FFS with its 30-byte filename limit is unsuitable for full
+long-name Favourites. Choose a suitable long-name volume, such as PFS3
+with a sufficiently large name setting or long-name FFS (DOS/7) on a
+compatible host. Check your volume's actual format and settings. A
+newer AmigaOS alone does not change an existing partition's format.
 
-If your selected volume uses PFS3 with a restrictive name setting, see
-@{"PFS3 maintenance" LINK PFS3}. The launcher never changes a volume
-setting during startup. Stock launcher preferences generally stay on
-each host in ENV: and ENVARC:. Use stock Options to set the WHDLoad quit
-key. AmigaOS restores the archived selection at reboot.
+Portable keeps the selected mapping and does not verify filename
+capability automatically. For PFS3 with a restrictive name setting,
+see @{"PFS3 maintenance" LINK PFS3}. Startup leaves volume settings alone.
+
+Stock launcher preferences generally stay on each host in ENV: and
+ENVARC:. Use stock Options to set the WHDLoad quit key. AmigaOS restores
+the archived selection at reboot.
 
 AmigaVision Portable never edits your WHDLoad preferences. When using
 the bundled WHDLoad and no host S:WHDLoad.prefs exists, it temporarily
@@ -179,19 +179,25 @@ destination. If the launcher created that assign, it exists only during
 the session. For WHDLoad outside AmigaVision Portable, supply a persistent
 mapping or choose a suitable custom SavePath. Your existing custom
 SavePath and SaveDir may stay in place. Title-specific settings can
-override their defaults. The Favourites probe only concerns the
-WHDSaves: location. Without redirection, saves may remain in
+override their defaults. The effective SavePath and SaveDir determine
+where the game writes. Without redirection, saves may remain in
 title drawers. Back up those saves as well as local WHDSaves before
 replacing the installation. An external save destination is recommended.
 
 @{B}One-time reminder@{UB}
 
-The launcher shows a save protection notice once per host. Press Return
-to continue. This acknowledges the notice; it does not verify your save
-configuration. Future changes to WHDLoad.prefs do not re-arm it. To show
-it again, remove portable_save_advice_checked from both ENV:AVS and
-ENVARC:AVS. If the acknowledgement cannot be archived, the reminder may
-appear again after reboot.
+The launcher shows a saves and Favourites notice once per host. Press
+Return to acknowledge that you read it. This does not certify a
+partition. The acknowledgement remains in place when you change
+destinations or WHDLoad preferences. Hosts that acknowledged the
+earlier notice continue to skip it. To show it again, delete both files
+from Shell:
+
+    Delete ENV:AVS/portable_save_advice_checked QUIET
+    Delete ENVARC:AVS/portable_save_advice_checked QUIET
+
+If the acknowledgement cannot be archived, the reminder may appear
+again after reboot.
 
 @{"Read-only content" LINK READONLY}    @{"Display and music" LINK DISPLAY}
 
@@ -220,8 +226,12 @@ Conventional FFS needs a different destination.
    The setting applies to the entire volume, including other drawers.
    A successful command returns 0. The tested PFS3 handler retains 106
    filename bytes after setting 107.
-3. Relaunch Portable and verify that its Favourite capability warning
-   clears. Confirm that your existing saves and Favourites are readable.
+3. Relaunch Portable and add a title with a long stem and long-name
+   artwork to Favourites. In WHDSaves:Favorites, verify the expected
+   full filenames against the source title files, including suffixes
+   such as -QR.iff when supplied. Relaunch and check that the entry and
+   its artwork still work, then remove the test Favourite through the
+   menu. Confirm that your existing saves and Favourites are readable.
 
 @{"Saves and preferences" LINK SAVES}  @{"Index" LINK MAIN}
 
@@ -354,17 +364,18 @@ To keep a chosen setting across reboot, copy the variable explicitly:
 
     Copy ENV:AVSPortableVAdjust ENVARC:AVSPortableVAdjust
 
-Automatic adjustment needs both a confirmed MiSTer result and a usable
-MiSTer: share. Select mister only for a host with the correctly configured
-Minimig share already assigned as MiSTer:. This setting can cover an
-unknown platform or an Amiga-class fallback. A positive UAE or Pocket
-result makes this selection contradictory and keeps adjustment disabled.
-The share check and any host disable_vadjust preference still apply.
-Portable preserves the host assign and does not mount a share.
+Automatic adjustment requires a MiSTer detector result and a
+configured MiSTer: mapping. Select mister only on an actual MiSTer
+setup with its Minimig share already mapped as MiSTer:. The explicit
+selection can cover unknown identity or an Amiga-class fallback.
+A positive UAE or Pocket result keeps adjustment disabled. A host
+disable_vadjust preference in ENV: or ENVARC: takes precedence.
 
-The DEBUG launcher reports the detector result, return code, selected
-setting, share availability and startup decision. Physical MiSTer
-operation remains to be tested.
+You must provide a mounted, accessible and writable share connected
+to the actual core. Portable checks the mapping, leaves it in place
+and warns when a startup operation reports failure. The DEBUG launcher
+reports the identity, return code, setting, mapping and startup decision.
+Physical MiSTer operation remains to be tested.
 
 Stock Options can override the startup decision during the session.
 Leave stock MiSTer Overscale Enable alone on hosts without a working
