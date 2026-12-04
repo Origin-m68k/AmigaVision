@@ -212,11 +212,17 @@ def verify_rdb(image, device, cylinders):
     if len(parts) != 1 or len(drivers) != 1:
         raise ValueError('Portable image must contain one partition and one filesystem driver')
     part, driver = parts[0], drivers[0]
-    env, geometry = part['dos_env'], disk['blkdev']
+    env, physical = part['dos_env'], rdb['physical_drive']
+    # rdbtool can guess a different raw CHS factorization for larger files.
+    # The stored RDB geometry controls how AmigaOS addresses this partition.
+    geometry = {'block_bytes': disk['blkdev']['block_bytes'], 'cylinders': physical['cyls'],
+                'heads': physical['heads'], 'sectors': physical['secs']}
+    expected_bytes = (cylinders + 2) * 16 * 63 * 512
     if (part['name'] != device or part['bootable'] or not part['automount']
             or env['dos_type_str'] != 'PDS3' or driver['dostype_str'] != 'PDS3'
-            or geometry['block_bytes'] != 512 or env['low_cyl'] != 1
-            or env['high_cyl'] != cylinders or geometry['cylinders'] != cylinders + 2):
+            or geometry != {'block_bytes': 512, 'cylinders': cylinders + 2, 'heads': 16, 'sectors': 63}
+            or env['low_cyl'] != 1 or env['high_cyl'] != cylinders
+            or image.stat().st_size != expected_bytes):
         raise ValueError(f'Unexpected Portable RDB layout: {image}')
     return {'geometry': geometry, 'partition': part, 'driver_version': driver['version']}
 

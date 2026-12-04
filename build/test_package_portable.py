@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -8,7 +9,7 @@ import avs_util
 import avs_fs
 from avs_image_update import image_lock, make_script
 from avs_imager import extract_entry
-from package_portable import assemble, build, publish, runtime_files, validate_names
+from package_portable import assemble, build, publish, runtime_files, validate_names, verify_rdb
 
 
 class PortableBuildTests(unittest.TestCase):
@@ -31,6 +32,29 @@ class PortableBuildTests(unittest.TestCase):
                 parts = avs_fs.calculate_pfs_partitions(str(root), content_device='AVPAGA')
             size.assert_called_once_with(str(Path(root) / 'DH1'), 512)
             self.assertEqual(parts, [('AVPAGA', 32638)])
+
+    def test_rdb_validation_uses_stored_geometry_over_raw_geometry_guess(self):
+        with TemporaryDirectory() as root:
+            image = Path(root) / 'layout.hdf'
+            cylinders = 3732
+            with image.open('wb') as stream:
+                stream.truncate((cylinders + 2) * 16 * 63 * 512)
+            raw = {
+                'blkdev': {'block_bytes': 512, 'cylinders': 933, 'heads': 64, 'sectors': 63},
+                'rdb': {
+                    'physical_drive': {'cyls': cylinders + 2, 'heads': 16, 'secs': 63},
+                    'partitions': [{'name': 'AVPECS', 'bootable': False, 'automount': True,
+                                    'dos_env': {'dos_type_str': 'PDS3', 'low_cyl': 1,
+                                                'high_cyl': cylinders}}],
+                    'filesystems': [{'dostype_str': 'PDS3', 'version': '19.2'}],
+                },
+            }
+            with patch('package_portable.subprocess.check_output', return_value=json.dumps(raw)):
+                self.assertEqual(verify_rdb(image, 'AVPECS', cylinders)['geometry']['heads'], 16)
+                raw['rdb']['physical_drive']['heads'] = 64
+                with patch('package_portable.subprocess.check_output', return_value=json.dumps(raw)):
+                    with self.assertRaisesRegex(ValueError, 'Unexpected Portable RDB layout'):
+                        verify_rdb(image, 'AVPECS', cylinders)
 
     def test_name_preflight_distinguishes_encoded_names_and_rejects_overflow(self):
         with TemporaryDirectory() as root:
