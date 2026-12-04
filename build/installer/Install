@@ -61,8 +61,8 @@
   )
 )
 (if (or (not (exists "S:Startup-Sequence"))
-        (not (exists "ENV:"))
-        (not (exists "ENVARC:")))
+        (not (exists "ENV:" (noreq)))
+        (not (exists "ENVARC:" (noreq))))
   (abort "Start from a normally initialised AmigaOS installation.")
 )
 
@@ -102,7 +102,7 @@
 (set installed-saves (getenv "AmigaVisionInstalledSaves"))
 (if (and (<> existing-saves "") (or (= installed-saves "") (<> existing-saves installed-saves)))
   (
-    (if (not (exists "WHDSaves:"))
+    (if (not (exists "WHDSaves:" (noreq)))
       (abort "The existing WHDSaves: mapping is not accessible. Mount it or resolve the existing mapping.")
     )
     (message "The existing WHDSaves: mapping will be kept.")
@@ -156,8 +156,14 @@
   )
 )
 
-(set font-dir "FONTS:")
-(if (not (exists font-dir)) (set font-dir "SYS:Fonts"))
+; A minimal Workbench 3.0 host may have neither FONTS: nor SYS:Fonts.
+(set font-dir "SYS:Fonts")
+(if (<> (getassign "FONTS" "adv") "")
+  (if (exists "FONTS:" (noreq))
+    (set font-dir "FONTS:")
+    (abort "Your existing FONTS: mapping is unavailable. Make it accessible before installing.")
+  )
+)
 (set font-descriptor (exists (tackon font-dir "AmigaVision.font")))
 (set font-small (exists (tackon font-dir "AmigaVision/7")))
 (set font-large (exists (tackon font-dir "AmigaVision/14")))
