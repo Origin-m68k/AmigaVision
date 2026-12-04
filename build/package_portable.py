@@ -180,8 +180,7 @@ def clone(workspace, image, device, volume, emulator, kickstart, *, archive_memb
         native_archive = native_lha.rsplit('/', 1)[0] + '/overlay.lha'
         # The minimal cloner boot has no ENV: assign. LhA uses it for defaults.
         archive_commands = [
-            'MakeDir RAM:ENV',
-            'Assign ENV: RAM:ENV',
+            'Assign ENV: RAM:',
             f'{native_lha} -a -z -H2 -r a {native_archive} {native_members}/',
             f'{native_lha} t {native_archive}',
         ]
