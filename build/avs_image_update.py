@@ -348,13 +348,15 @@ def stage_delta(workspace, selected):
 
 
 def make_script(partitions, remove, copied_volumes, full, token, *,
-                volume_names=PARTITIONS, source_volumes=None, filename_size=96, before_flush=()):
+                volume_names=PARTITIONS, source_volumes=None, filename_size=96, before_format=()):
     lines = ['Stack 65536', 'Assign T: tmp:cloner-temp', 'FailAt 21', 'Echo "" >RAM:OK']
     def checked(command):
         name, _, arguments = command.partition(' ')
         logged = name + ' >tmp:image-update-command.log ' + arguments
         lines.extend([logged, 'If WARN', f' Echo "FAILED {token}" >tmp:image-update.status',
                       ' UAEquit', ' Quit 20', 'EndIf'])
+    for command in before_format:
+        checked(command)
     if full:
         for volume, _ in partitions:
             lines.append(f'Echo "Formatting {volume}: {volume_names[volume]}..."')
@@ -368,8 +370,6 @@ def make_script(partitions, remove, copied_volumes, full, token, *,
         source = f'tmp:{staged_volume}/#?' if full else f'tmp:image-update-delta/{volume}/#?'
         lines.append(f'Echo "Copying {volume}: {"full payload" if full else "changes only"}..."')
         checked(f'Copy {source} {volume}: ALL CLONE QUIET')
-    for command in before_flush:
-        checked(command)
     # PFS has delayed writes; the marker must be the final step before UAEquit.
     checked('tmp:image-update-wait 5')
     lines.extend([f'Echo "OK {token}" >tmp:image-update.status', 'UAEquit'])

@@ -178,14 +178,17 @@ def clone(workspace, image, device, volume, emulator, kickstart, *, archive_memb
         native_lha = 'tmp:' + lha_command.relative_to(workspace).as_posix()
         native_members = 'tmp:' + archive_members.relative_to(workspace).as_posix()
         native_archive = native_lha.rsplit('/', 1)[0] + '/overlay.lha'
+        # The minimal cloner boot has no ENV: assign. LhA uses it for defaults.
         archive_commands = [
+            'MakeDir RAM:ENV',
+            'Assign ENV: RAM:ENV',
             f'{native_lha} -a -z -H2 -r a {native_archive} {native_members}/',
             f'{native_lha} t {native_archive}',
         ]
     token = uuid4().hex
     script = make_script([(device, 0)], [], [device], True, token,
                          volume_names={device: volume}, source_volumes={device: 'DH1'},
-                         filename_size=FILENAME_SIZE, before_flush=archive_commands)
+                         filename_size=FILENAME_SIZE, before_format=archive_commands)
     (workspace / 'clone').write_text(script, encoding='latin-1')
     (workspace / 'clone.uaem').write_text('-s--rwed 2020-02-02 22:22:22.00')
     status = workspace / 'image-update.status'
