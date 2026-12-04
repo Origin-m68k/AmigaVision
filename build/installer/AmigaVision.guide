@@ -28,8 +28,8 @@ leaves filesystem settings unchanged. Back up data before changing
 storage or existing configuration.
 
 WHDLoad follows its effective SavePath, SaveDir and title settings.
-The supplied default WHDLoad.prefs uses SavePath=WHDSaves:; ECS adds
-NoAutoVec. Existing preferences, registered settings, and QuitKey
+The supplied default WHDLoad.prefs uses SavePath=WHDSaves:. The ECS
+package adds NoAutoVec. Existing preferences, registered settings, and QuitKey
 choices including Original are preserved. Review S:WHDLoad.prefs and
 your provider before a manual SavePath change. A global change can
 affect your other WHDLoad games. Back up that file and existing saves.

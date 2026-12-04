@@ -37,10 +37,14 @@ ROMs are runtime prerequisites supplied separately.
 | Stock vadjust-disabled.dat | SYS:Prefs/Presets/AmigaVision | Stock Options uses this absolute path. |
 | Absent defaults | ENVARC: | Stock AVSVMode and initial MiSTer overscale disable guard. Existing profile, music and QuitKey settings are preserved. |
 | Host NTSC monitor | DEVS:Monitors | On request, copy from this host's Storage and activate at reboot. |
-| Startup scripts, documentation and project icon | SYS:AmigaVision | Own just this configuration and its named User-Startup block. The icon's default tool is directly AVS:AVS. |
+| Startup scripts, documentation and project icon | SYS:AmigaVision | Own just this configuration and its named User-Startup block. IconX starts AVS:AVS from the stock Shell context. |
 
 Random Game and Random Demo use pickfile and the stock RunQuiet scripts.
 The separate stock avs-launch script serves the MiSTer boot queue, which
 the conventional installation does not initialise. AmigaOS supplies
 lowlevel.library, diskfont.library, native Shell commands and its
 startup environment. The installer does not change filesystem settings.
+
+The Workbench entry sets the Shell stack and current AVS: drawer before
+starting stock AVS. This uses the same context as stock Startup-Sequence
+and supports the stock launcher's in-session profile change.

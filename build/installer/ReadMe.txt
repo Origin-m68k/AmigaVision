@@ -5,6 +5,7 @@ Requirements
 ------------
 * Normally initialised AmigaOS 3.0 (V39) or later, with Installer 43.3
   or compatible available as C:Installer. Use 43.3 on a 68000.
+* The IconX command supplied with Workbench, available as C:IconX.
 * Your own Workbench libraries, including diskfont.library and
   lowlevel.library, and active NTSC monitor modes from your OS.
 * Matching mounted ECS or AGA content with AVS, AVS-MedRes and WHD.

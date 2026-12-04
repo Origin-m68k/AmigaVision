@@ -103,7 +103,7 @@ def stage_members(stock, root, args):
         raise ValueError(f"Unresolved Installer providers: {sorted(set(SHARED) - shared)}")
     for name in ("AmigaVision", "AV-Startup", "AV-Assigns", "ReadMe.txt", "AmigaVision.guide"):
         add(INSTALLER / name, "Installed/" + name,
-            SCRIPT_MASK if name.startswith("AV-") else DEFAULT_MASK)
+            SCRIPT_MASK if name.startswith("AV-") or name == "AmigaVision" else DEFAULT_MASK)
     add(INSTALLER / "ReadMe.txt", "ReadMe.txt")
     add(INSTALLER / "Install", "Install AmigaVision")
     add(INSTALLER / "clear", "Files/C/clear", SCRIPT_MASK)
@@ -112,7 +112,8 @@ def stage_members(stock, root, args):
     artwork = BUILD / "portable/AmigaVision Portable.info"
     add(artwork, "Install AmigaVision.info",
         data=project_icon("C:Installer", ("APPNAME=AmigaVision", "MINUSER=AVERAGE", "DEFUSER=AVERAGE")))
-    add(artwork, "Installed/AmigaVision.info", data=project_icon("AVS:AVS", ()))
+    add(artwork, "Installed/AmigaVision.info", data=project_icon("C:IconX", ("WINDOW=CON:0/50//140/AmigaVision/AUTO/CLOSE",
+                                     "STACK=16384")))
     add(BUILD / "portable/AV-Portable.guide.info", "Installed/AmigaVision.guide.info")
     return rows
 
