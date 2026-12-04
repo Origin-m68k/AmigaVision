@@ -60,7 +60,7 @@ import sys
 import tempfile
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed, wait, FIRST_COMPLETED
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from time import perf_counter
 from sqlite3 import Connection
 
@@ -1461,22 +1461,28 @@ def extract_entry(clone_path, entry, use_cache=True):
             util.clone_tree(cache_dir, dest)
             return
 
-        extracted_path = dest
         if cache_dir:
             util.make_dir(os.path.dirname(cache_dir))
-            extracted_path = cache_dir + ".tmp"
-            util.rm_path(extracted_path)
+            pending = cache_dir + ".tmp"
+            util.rm_path(pending)
+            extraction = nullcontext(pending)
+        else:
+            # The native LhA fallback clears the failed Python extraction.
+            # Isolate it from other archives going into the same WHD drawer.
+            extraction = tempfile.TemporaryDirectory(prefix=".archive-", dir=clone_path)
 
-        util.lha_extract(arc_path, extracted_path)
-        if not entry_is_notwhdl(entry):
-            info_path = util.path(extracted_path, entry["slave_dir"] + ".info")
-            if util.is_file(info_path):
-                os.remove(info_path)
+        with extraction as extracted_path:
+            util.lha_extract(arc_path, extracted_path)
+            if not entry_is_notwhdl(entry):
+                info_path = util.path(extracted_path, entry["slave_dir"] + ".info")
+                if util.is_file(info_path):
+                    os.remove(info_path)
 
-        if cache_dir:
-            util.rm_path(cache_dir)
-            os.rename(extracted_path, cache_dir)
-            util.clone_tree(cache_dir, dest)
+            if cache_dir:
+                util.rm_path(cache_dir)
+                os.rename(extracted_path, cache_dir)
+                extracted_path = cache_dir
+            util.clone_tree(extracted_path, dest, independent=not cache_dir)
 
 # -----------------------------------------------------------------------------
 # command line interface

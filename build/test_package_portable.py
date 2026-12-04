@@ -7,6 +7,7 @@ from unittest.mock import patch
 import avs_util
 import avs_fs
 from avs_image_update import image_lock, make_script
+from avs_imager import extract_entry
 from package_portable import assemble, build, publish, runtime_files, validate_names
 
 
@@ -113,6 +114,27 @@ class PortableBuildTests(unittest.TestCase):
             (staged / '.backdrop').write_text('Modified')
             self.assertEqual((source / '.backdrop').read_text(), 'Original')
             self.assertEqual((staged / sidecar).read_bytes(), (source / sidecar).read_bytes())
+
+    def test_uncached_archive_fallback_preserves_other_archives_in_same_drawer(self):
+        with TemporaryDirectory() as root:
+            workspace = Path(root)
+            dest = workspace / 'DH1/WHD/M/E'
+            dest.mkdir(parents=True)
+            (dest / 'existing').write_bytes(b'other archive')
+
+            def extract_with_fallback(_archive, scratch):
+                avs_util.rm_path(scratch)
+                Path(scratch).mkdir()
+                (Path(scratch) / 'new').write_bytes(b'native result')
+
+            with (patch('avs_imager.get_archive_path', return_value='magazine.lha'),
+                  patch('avs_imager.get_whd_dir', return_value=str(dest)),
+                  patch('avs_imager.entry_is_notwhdl', return_value=True),
+                  patch.object(avs_util, 'lha_extract', side_effect=extract_with_fallback)):
+                extract_entry(workspace, {}, use_cache=False)
+            self.assertEqual((dest / 'existing').read_bytes(), b'other archive')
+            self.assertEqual((dest / 'new').read_bytes(), b'native result')
+            self.assertFalse(list(workspace.glob('.archive-*')))
 
     def test_output_lock_refuses_second_packager(self):
         with TemporaryDirectory() as root:
