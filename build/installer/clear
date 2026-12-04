@@ -1,0 +1,3 @@
+; Stock Eurochart title scripts call the stock boot Shell's clear alias.
+; The direct Workbench entry has no such alias.
+Echo "*E[0;0H*E[J"

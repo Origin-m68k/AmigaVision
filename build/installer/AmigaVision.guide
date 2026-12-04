@@ -1,0 +1,59 @@
+@database AmigaVision.guide
+@node MAIN "AmigaVision on your AmigaOS host"
+Read ReadMe.txt first for requirements and installation.
+
+@{"What setup changes" link HOST}    @{"Favourites and saves" link SAVES}
+@{"Display and Music" link VIDEO}    @{"Rerun and manual backout" link BACKOUT}
+@endnode
+
+@node HOST "What setup changes"
+The stock launcher uses the existing mounted catalogue. S:User-Startup
+calls SYS:AmigaVision/AV-Startup to map Data:, WHD0:, AVS: and AGS:.
+Mount content and saves before User-Startup runs. If content is absent,
+the setup skips it. After mounting late content, rerun the startup
+script once or reboot. Shared helpers, libraries, fonts and RTBs go
+to their conventional locations. The Installation file and native
+Installer transcript record the changes.
+
+Supply ROMs through your existing DEVS:Kickstarts or WHDCOMMON
+arrangement. Some titles require particular Kickstart revisions.
+This package includes RTBs. The matching ROMs come from your own media.
+@endnode
+
+@node SAVES "Favourites and WHDLoad saves"
+WHDSaves: selects the Favourites location. Use a writable persistent
+filesystem with soft links and filenames at least 37 bytes long.
+Conventional older FFS lacks the full filename range. The Installer
+leaves filesystem settings unchanged. Back up data before changing
+storage or existing configuration.
+
+WHDLoad follows its effective SavePath, SaveDir and title settings.
+The supplied default WHDLoad.prefs uses SavePath=WHDSaves:; ECS adds
+NoAutoVec. Existing preferences, registered settings, and QuitKey
+choices including Original are preserved. Review S:WHDLoad.prefs and
+your provider before a manual SavePath change. A global change can
+affect your other WHDLoad games. Back up that file and existing saves.
+@endnode
+
+@node VIDEO "Display and launcher options"
+Enable the host's own NTSC monitor and reboot. If no AVSVMode setting
+exists, setup installs the stock NTSC return default. High and Medium,
+music options and volume preferences follow the stock launcher.
+
+The new conventional setup disables MiSTer video adjustment through
+the stock preference. The stock Options menu can change that setting.
+Keep MiSTer overscale disabled on a regular Amiga or emulator. A real
+MiSTer-compatible setup requires its own share and core configuration.
+@endnode
+
+@node BACKOUT "Rerun and manual backout"
+Run the same package again to review or update the owned locations
+and documentation. Reboot for those changes to take effect. If
+setup stops partway, check the native transcript before retrying.
+
+To back out, remove only the block from ;BEGIN AmigaVision through
+;END AmigaVision in S:User-Startup. Keep unrelated startup lines and
+Startup-Sequence. Put Away the desktop icon if you left it out, then
+remove the owned files in SYS:AmigaVision and reboot. Retain shared
+commands, libraries, fonts, drivers, preferences and user data.
+@endnode

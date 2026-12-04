@@ -1,0 +1,44 @@
+; Installer preflight requires these four names to be free or previously
+; supplied by this setup. If a host maps one earlier at boot, leave it alone.
+Assign >NIL: Data: EXISTS
+If WARN
+  Assign >NIL: WHD0: EXISTS
+  If WARN
+    Assign >NIL: AVS: EXISTS
+    If WARN
+      Assign >NIL: AGS: EXISTS
+      If WARN
+        Assign Data: "$AVContent"
+        Assign WHD0: Data:WHD
+        Set AVProfile Data:AVS
+        Assign >NIL: Saves: EXISTS
+        If NOT WARN
+          If EXISTS Saves:AVSLauncherResolution
+            Copy >NIL: Saves:AVSLauncherResolution ENV:AVSLauncherResolution
+          EndIf
+        EndIf
+        If "$AVSLauncherResolution" EQ "medium"
+          If EXISTS Data:AVS-MedRes/AVS
+            Set AVProfile Data:AVS-MedRes
+          EndIf
+        EndIf
+        Assign AVS: "$AVProfile"
+        Assign AGS: "$AVProfile"
+        SetEnv AmigaVisionInstalledContent "$AVContent"
+        Unset AVProfile
+      EndIf
+    EndIf
+  EndIf
+EndIf
+If "$AVSaveDrawer" NOT EQ ""
+  Assign >NIL: WHDSaves: EXISTS
+  If WARN
+    Assign >NIL: "$AVSaveVolume" EXISTS
+    If NOT WARN
+      If EXISTS "$AVSaveDrawer"
+        Assign WHDSaves: "$AVSaveDrawer"
+        SetEnv AmigaVisionInstalledSaves "$AVSaveDrawer"
+      EndIf
+    EndIf
+  EndIf
+EndIf

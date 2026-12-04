@@ -1,0 +1,20 @@
+; Called once from the AmigaVision block in S:User-Startup.
+; The Installer writes only the local path settings into AV-Location.
+If EXISTS SYS:AmigaVision/AV-Location
+  Execute SYS:AmigaVision/AV-Location
+  Assign >NIL: "$AVContentVolume" EXISTS
+  If NOT WARN
+    If EXISTS "$AVContentLauncher"
+      If EXISTS "$AVContentWHD"
+        Execute SYS:AmigaVision/AV-Assigns
+      EndIf
+    EndIf
+  EndIf
+  Unset AVContent
+  Unset AVContentVolume
+  Unset AVContentLauncher
+  Unset AVContentWHD
+  Unset AVSaveVolume
+  Unset AVSaveDrawer
+EndIf
+Echo >NIL:
