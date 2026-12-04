@@ -740,7 +740,9 @@ IF "$portableGuard" EQ "1"
       set portableCleanup 10
       echo "  Could not read the session video flag. It was left in ENV:."
     ELSE
-      IF "$disable_vadjust" EQ "Portable-session"
+      ; Read the underscore-containing name through GetEnv.
+      set portableGuardValue "`getenv disable_vadjust`"
+      IF "$portableGuardValue" EQ "Portable-session"
         ; Delete removes the ENV object on V47 as well as older hosts.
         delete >NIL: ENV:disable_vadjust QUIET
         IF EXISTS ENV:disable_vadjust
