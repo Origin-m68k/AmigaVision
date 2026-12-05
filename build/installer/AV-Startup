@@ -1,12 +1,13 @@
+.key SETUP/A
 ; Called once from the AmigaVision block in S:User-Startup.
 ; The Installer writes only the local path settings into AV-Location.
-If EXISTS SYS:AmigaVision/AV-Location
-  Execute SYS:AmigaVision/AV-Location
+If EXISTS "<SETUP>/AV-Location"
+  Execute "<SETUP>/AV-Location"
   Assign >NIL: "$AVContentVolume" EXISTS
   If NOT WARN
     If EXISTS "$AVContentLauncher"
       If EXISTS "$AVContentWHD"
-        Execute SYS:AmigaVision/AV-Assigns
+        Execute "<SETUP>/AV-Assigns"
       EndIf
     EndIf
   EndIf

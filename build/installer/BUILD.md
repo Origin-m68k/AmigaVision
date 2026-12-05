@@ -35,9 +35,9 @@ ROMs are runtime prerequisites supplied separately.
 | Verified standalone WHDLoad and edition prefs | C: and S: | Keep existing effective providers and preferences. The resolver supports a matched standalone C/WHDLoad.ori behind the existing upstream AGA wrapper. |
 | Matching RTBs | DEVS:Kickstarts | Add missing RTBs. The host supplies title-required ROMs. |
 | Stock vadjust-disabled.dat | SYS:Prefs/Presets/AmigaVision | Stock Options uses this absolute path. |
-| Absent defaults | ENVARC: | Stock AVSVMode, the AVS settings drawer, the stock ECS music default and the initial MiSTer overscale disable guard. Existing profile, music and QuitKey settings are preserved. |
+| Settings and defaults | ENVARC: | Preserve existing archived AVSVMode and AVS/mod_play_disabled, then prefer any active-only file over a packaged default. Only ECS supplies a music default. The AVS settings drawer and initial MiSTer overscale policy are retained. |
 | Host NTSC monitor | DEVS:Monitors | On request, copy from this host's Storage and activate at reboot. |
-| Startup scripts, documentation and project icon | SYS:AmigaVision | Own just this configuration and its named User-Startup block. IconX starts AVS:AVS from the stock Shell context. |
+| Startup scripts, installation record, documentation and project icon | Selected setup drawer, default SYS:AmigaVision | Own this drawer's setup files and the named User-Startup block. The block checks the setup volume before opening any path on it. IconX starts AVS:AVS from the stock Shell context. |
 
 Random Game and Random Demo use pickfile and the stock RunQuiet scripts.
 The separate stock avs-launch script serves the MiSTer boot queue, which

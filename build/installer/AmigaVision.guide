@@ -7,13 +7,18 @@ Read ReadMe.txt first for requirements and installation.
 @endnode
 
 @node HOST "What setup changes"
-The stock launcher uses the existing mounted catalogue. S:User-Startup
-calls SYS:AmigaVision/AV-Startup to map Data:, WHD0:, AVS: and AGS:.
-Mount content and saves before User-Startup runs. If content is absent,
-the setup skips it. After mounting late content, rerun the startup
-script once or reboot. Shared helpers, libraries, fonts and RTBs go
-to their conventional locations. The Installation file and native
-Installer transcript record the changes.
+The stock launcher uses the existing mounted catalogue. Select the small
+setup drawer separately from the content and Favourites destinations.
+It defaults to SYS:AmigaVision. The named block in S:User-Startup calls
+AV-Startup there to map Data:, WHD0:, AVS: and AGS:. If the setup volume
+is absent, boot continues. Mount the setup, content and saves before
+User-Startup runs. If content is absent, setup skips it. Once the media
+are mounted, reboot or run Execute with the full AV-Startup path and the
+full setup drawer path as its argument. Quote both paths.
+
+Shared helpers, libraries, fonts and RTBs go to their conventional
+locations. The Installation file and native Installer transcript
+record the changes.
 
 Supply ROMs through your existing DEVS:Kickstarts or WHDCOMMON
 arrangement. Some titles require particular Kickstart revisions.
@@ -22,10 +27,14 @@ This package includes RTBs. The matching ROMs come from your own media.
 
 @node SAVES "Favourites and WHDLoad saves"
 WHDSaves: selects the Favourites location. Use a writable persistent
-filesystem with soft links and filenames at least 37 bytes long.
-Conventional older FFS lacks the full filename range. The Installer
-leaves filesystem settings unchanged. Back up data before changing
-storage or existing configuration.
+filesystem with soft links and filename components of at least 37
+bytes for current Favourite assets. Conventional older FFS lacks the
+full filename range. Modern long-filename FFS variants and PFS3 with
+suitable name limits can meet these requirements. The existing content
+filesystem must be readable by the host. Installer leaves filesystem
+settings unchanged. Treat any PFS3 filename-limit change as deliberate
+maintenance on a verified PFS3 volume. Back up the volume first and
+follow the filesystem's maintenance procedure.
 
 WHDLoad follows its effective SavePath, SaveDir and title settings.
 The supplied default WHDLoad.prefs uses SavePath=WHDSaves:. The ECS
@@ -36,11 +45,12 @@ affect your other WHDLoad games. Back up that file and existing saves.
 @endnode
 
 @node VIDEO "Display and launcher options"
-Enable the host's own NTSC monitor and reboot. If no AVSVMode setting
-exists, setup installs the stock NTSC return default. High and Medium,
-music options and volume preferences follow the stock launcher. On a
-new ECS setup the stock default disables launcher music when no music
-preference exists. You can enable it in Options.
+Enable the host's own NTSC monitor and reboot. For AVSVMode and
+AVS/mod_play_disabled, Installer keeps an existing ENVARC setting,
+even when ENV differs. If only ENV has the setting, Installer archives
+it so it survives reboot. If both are absent, Installer uses the
+stock NTSC return default and, on ECS only, disables launcher music.
+High and Medium profiles, music and volume follow the stock Options.
 
 The new conventional setup disables MiSTer video adjustment through
 the stock preference. The stock Options menu can change that setting.
@@ -49,13 +59,19 @@ MiSTer-compatible setup requires its own share and core configuration.
 @endnode
 
 @node BACKOUT "Rerun and manual backout"
-Run the same package again to review or update the owned locations
-and documentation. Reboot for those changes to take effect. If
-setup stops partway, check the native transcript before retrying.
+Rerun Installer at the existing owned setup location. Mount that
+volume first. If Installer cannot reconcile the current entry with
+its owned drawer, review S:User-Startup and the native transcript before
+retrying. To move the setup, back out the original and install fresh.
 
 To back out, remove only the block from ;BEGIN AmigaVision through
 ;END AmigaVision in S:User-Startup. Keep unrelated startup lines and
-Startup-Sequence. Put Away the desktop icon if you left it out, then
-remove the owned files in SYS:AmigaVision and reboot. Retain shared
-commands, libraries, fonts, drivers, preferences and user data.
+Startup-Sequence. Identify the setup drawer from that block before
+editing it. Put Away the desktop icon if you left it out. In the actual
+setup drawer, remove only AV-Startup, AV-Assigns, AV-Location, the
+AmigaVision project and its .info, AmigaVision.guide and its .info,
+ReadMe.txt, ptreplay.readme, Installation and Setup-owned. Remove the
+drawer if empty. Reboot to release its assigns and any Workbench lock.
+Retain unrelated files, shared commands, libraries, fonts, drivers,
+preferences, Favourites and saves.
 @endnode

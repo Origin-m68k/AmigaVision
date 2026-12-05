@@ -12,6 +12,20 @@
   )
 )
 
+(procedure ArchiveSetting
+  (set target (tackon drawer setting))
+  (if (exists target)
+    (set kept (cat kept target "\n"))
+    (
+      (set provider (tackon "ENV:" preference))
+      (if (not (exists provider))
+        (set provider (tackon "Files/Defaults" setting))
+      )
+      (if (exists provider) (InstallMissing))
+    )
+  )
+)
+
 (procedure CheckPath
   ; Generate only ordinary quoted AmigaDOS paths, never executable syntax.
   (set prefix "")
@@ -19,8 +33,8 @@
   (while (< index (strlen checked-path))
     (
       (set ch (substr checked-path index 1))
-      (if (or (= ch "\"") (= ch "*") (= ch "$") (= ch "\n") (= ch "\r"))
-        (abort "Choose a mounted path without quotes, asterisks or dollar signs.")
+      (if (or (= ch "\"") (= ch "*") (= ch "$") (= ch "`") (= ch "\n") (= ch "\r"))
+        (abort "Choose a mounted path without quotes, asterisks, dollar signs, backticks or line breaks.")
       )
       (if (= prefix "")
         (if (= ch ":")
@@ -32,6 +46,81 @@
   )
   (if (or (= prefix "") (= prefix "RAM:") (= prefix "Ram Disk:"))
     (abort "Choose a persistent directory on a named mounted volume.")
+  )
+)
+
+(procedure BuildStartup
+  (set script (tackon checked-path "AV-Startup"))
+  (set startup-body
+    (cat setup-line checked-path "\n"
+         "Assign >NIL: \"" prefix "\" EXISTS\n"
+         "If NOT WARN\n"
+         "  If EXISTS \"" script "\"\n"
+         "    Execute \"" script "\" \"" checked-path "\"\n"
+         "  EndIf\n"
+         "EndIf\n"
+         "Echo >NIL:"))
+)
+
+(procedure FindSetup
+  ; Installer 43.3 can read an absolute filename with getenv. Inspect only
+  ; our exact named block and leave the rest of User-Startup to (startup).
+  (set startup-file "S:User-Startup" begin ";BEGIN AmigaVision" end ";END AmigaVision"
+       setup-line "; Setup drawer: " previous "")
+  (if (exists startup-file)
+    (
+      (set boot-text (getenv startup-file) size (strlen boot-text))
+      (if (<> size (getsize startup-file)) (abort resolve-setup))
+      (set pos 0 first -1 last -1)
+      (while (< pos size)
+        (
+          (set start pos)
+          (while (and (< pos size) (<> (substr boot-text pos 1) "\n"))
+            (set pos (+ pos 1))
+          )
+          (set line (substr boot-text start (- pos start)))
+          (if (= line begin)
+            (if (or (>= first 0) (>= last 0))
+              (abort resolve-setup)
+              (set first start body (+ pos 1))
+            )
+          )
+          (if (= line end)
+            (if (or (< first 0) (>= last 0))
+              (abort resolve-setup)
+              (set last start)
+            )
+          )
+          (set pos (+ pos 1))
+        )
+      )
+      (if (>= first 0)
+        (
+          (if (< last body) (abort resolve-setup))
+          (set old-body (substr boot-text body (- last body)))
+          (if (= old-body "If EXISTS SYS:AmigaVision/AV-Startup\n  Execute SYS:AmigaVision/AV-Startup\nEndIf\n")
+            (set previous (expandpath "SYS:AmigaVision"))
+            (
+              (set offset (strlen setup-line) stop offset)
+              (while (and (< stop (strlen old-body)) (<> (substr old-body stop 1) "\n"))
+                (set stop (+ stop 1))
+              )
+              (if (<= stop offset) (abort resolve-setup))
+              (set checked-path (substr old-body offset (- stop offset)))
+              (CheckPath)
+              (BuildStartup)
+              (if (<> old-body (cat startup-body "\n")) (abort resolve-setup))
+              (set previous checked-path)
+            )
+          )
+          (if (or (= previous "") (not (exists (tackon previous "Setup-owned") (noreq))))
+            (abort resolve-setup)
+          )
+        )
+        (if (exists "SYS:AmigaVision/Setup-owned" (noreq)) (abort resolve-setup))
+      )
+    )
+    (if (exists "SYS:AmigaVision/Setup-owned" (noreq)) (abort resolve-setup))
   )
 )
 
@@ -66,11 +155,38 @@
   (abort "Start from a normally initialised AmigaOS installation.")
 )
 
-(set owned "SYS:AmigaVision")
-(set owned-content (getenv "AmigaVisionInstalledContent"))
-(if (and (exists owned) (not (exists "SYS:AmigaVision/Setup-owned")))
-  (abort "SYS:AmigaVision already exists and belongs to another installation. Review its contents.")
+(set resolve-setup "Review the existing AmigaVision User-Startup block and owned setup drawer. Mount the original setup volume or resolve the installation manually before continuing.")
+(FindSetup)
+(set selection (askdir
+  (prompt "Select the AmigaVision setup drawer.")
+  (help "Enter a new drawer under an existing drawer, or select the current owned setup. Content and Favourites are selected separately.")
+  (default (if (= previous "") "SYS:AmigaVision" previous))
+  (newpath)
+))
+(set checked-path selection)
+(CheckPath)
+(if (= (exists selection (noreq)) 2)
+  (set owned (expandpath selection))
+  (
+    (set parent (pathonly selection))
+    (if (or (exists selection (noreq)) (<> (exists parent (noreq)) 2))
+      (abort "Choose a new setup drawer under an existing mounted drawer.")
+    )
+    (set owned (tackon (expandpath parent) (fileonly selection)))
+  )
 )
+(set checked-path owned)
+(CheckPath)
+(BuildStartup)
+(if (and (<> previous "") (<> previous owned))
+  (abort "An AmigaVision setup already exists elsewhere. Use manual backout before installing at a different location.")
+)
+(set owner-marker (tackon owned "Setup-owned"))
+(set installation (tackon owned "Installation"))
+(if (and (exists owned (noreq)) (or (= previous "") (not (exists owner-marker))))
+  (abort "The selected drawer already exists and does not belong to this setup. Choose a new drawer.")
+)
+(set owned-content (getenv "AmigaVisionInstalledContent"))
 
 (set assign-name "Data" expected-path owned-content alternate-path owned-content)
 (CheckAssign)
@@ -82,11 +198,13 @@
 (set assign-name "AGS")
 (CheckAssign)
 
-(set content (expandpath (askdir
+(set checked-path (askdir
   (prompt "Select the root of your mounted AmigaVision content.")
   (help "Choose the drawer or volume containing AVS, AVS-MedRes and WHD.")
   (default "SYS:")
-)))
+))
+(CheckPath)
+(set content (expandpath checked-path))
 (set checked-path content)
 (CheckPath)
 (set content-volume prefix)
@@ -108,11 +226,13 @@
     (message "The existing WHDSaves: mapping will be kept.")
   )
   (
-    (set saves (expandpath (askdir
+    (set checked-path (askdir
       (prompt "Select the permanent drawer for WHDSaves: and Favourites.")
       (help "Choose a writable drawer on a filesystem with soft links and long filenames. This does not change an existing WHDLoad SavePath.")
       (default content)
-    )))
+    ))
+    (CheckPath)
+    (set saves (expandpath checked-path))
     (set checked-path saves)
     (CheckPath)
     (set save-volume prefix)
@@ -173,7 +293,7 @@
 )
 
 (if (not (askbool
-  (prompt (cat "Set up AmigaVision on this host?\n\nContent: " content
+  (prompt (cat "Set up AmigaVision on this host?\n\nSetup: " owned "\nContent: " content
               "\nFavourites: " (if (= saves "") "existing WHDSaves:" saves)
               "\n\nExisting shared files and preferences will be kept. A new WHDLoad.prefs uses WHDSaves:. Reboot after installation."))
   (help "This adds missing host files and a named User-Startup entry. Check that your Startup-Sequence already runs S:User-Startup.")
@@ -187,8 +307,8 @@
 (set @default-dest owned)
 (complete 20)
 (if (not (exists owned)) (makedir owned (help @makedir-help)))
-(if (not (exists "SYS:AmigaVision/Setup-owned"))
-  (textfile (dest "SYS:AmigaVision/Setup-owned") (append "AmigaVision native Installer\n"))
+(if (not (exists owner-marker))
+  (textfile (dest owner-marker) (append "AmigaVision native Installer\n"))
 )
 (foreach "Files/C" "#?"
   (
@@ -235,27 +355,17 @@
 )
 (set provider "Files/Presets/vadjust-disabled.dat" drawer "SYS:Prefs/Presets/AmigaVision")
 (InstallMissing)
-; Stock Music Options write inside AVS in both ENV and ENVARC.
-; Workbench loads the archived drawer into ENV at the next boot.
+; Keep the archive first, then preserve an active-only setting byte for byte.
+; Stock Music Options also need the AVS drawer after Workbench reloads ENV.
 (if (not (exists "ENVARC:AVS"))
   (makedir "ENVARC:AVS" (help @makedir-help))
 )
-(if (and (exists "Files/Defaults/mod_play_disabled")
-         (not (exists "ENV:AVS/mod_play_disabled"))
-         (not (exists "ENVARC:AVS/mod_play_disabled")))
-  (
-    (set provider "Files/Defaults/mod_play_disabled" drawer "ENVARC:AVS")
-    (InstallMissing)
-  )
-)
-(if (and (not (exists "ENV:AVSVMode")) (not (exists "ENVARC:AVSVMode")))
-  (
-    (set provider "Files/Defaults/AVSVMode" drawer "ENVARC:")
-    (InstallMissing)
-  )
-)
+(set setting "mod_play_disabled" preference "AVS/mod_play_disabled" drawer "ENVARC:AVS")
+(ArchiveSetting)
+(set setting "AVSVMode" preference setting drawer "ENVARC:")
+(ArchiveSetting)
 ; Apply the stock disabled setting only to a new conventional setup.
-(if (and (not (exists "SYS:AmigaVision/Installation"))
+(if (and (not (exists installation))
          (not (exists "ENVARC:disable_vadjust")))
   (
     (set provider "Files/Defaults/disable_vadjust" drawer "ENVARC:")
@@ -278,7 +388,7 @@
 (complete 75)
 (copyfiles (source "Installed") (dest owned) (all) (help @copyfiles-help))
 (textfile
-  (dest "SYS:AmigaVision/AV-Location")
+  (dest (tackon owned "AV-Location"))
   (append
     (cat "Set AVContent \"" content "\"\n")
     (cat "Set AVContentVolume \"" content-volume "\"\n")
@@ -289,8 +399,8 @@
   )
 )
 (textfile
-  (dest "SYS:AmigaVision/Installation")
-  (append (cat "AmigaVision conventional installation\nContent: " content
+  (dest installation)
+  (append (cat "AmigaVision conventional installation\nSetup: " owned "\nContent: " content
               "\nFavourites: " (if (= saves "") "existing WHDSaves:" saves)
               "\n\nAdded this run\n" added "\nKept this run\n" kept))
 )
@@ -299,9 +409,10 @@
 (startup "AmigaVision"
   (prompt "Set up AmigaVision at the next boot.")
   (help @startup-help)
-  (command "If EXISTS SYS:AmigaVision/AV-Startup\n  Execute SYS:AmigaVision/AV-Startup\nEndIf")
+  (command startup-body)
 )
 (complete 100)
 (if (not @pretend)
-  (message "Installation is ready. Reboot with the selected content and saves mounted, then open SYS:AmigaVision/AmigaVision.")
+  (message (cat "Installation is ready. Reboot with the setup, content and saves mounted, then open "
+                (tackon owned "AmigaVision") "."))
 )
